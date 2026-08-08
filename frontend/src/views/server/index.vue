@@ -247,7 +247,7 @@
     <!-- WebShell 账号选择 -->
     <el-dialog v-model="termSelectVisible" title="选择登录账号" width="420px">
       <el-radio-group v-model="terminalCredId" class="cred-select">
-        <el-radio v-for="c in terminalCreds" :key="c.id" :value="c.id" class="cred-item">
+        <el-radio v-for="c in terminalCreds" :key="c.id" :value="c.id">
           <span class="cred-name">{{ c.username }}</span>
           <el-tag size="small" :type="c.credential_type === 'private_key' ? 'warning' : 'info'" class="cred-tag">
             {{ c.credential_type === 'private_key' ? '私钥' : '密码' }}
@@ -645,19 +645,27 @@ onMounted(load)
   flex-direction: column;
   gap: 8px;
 }
-.cred-item {
+.cred-select :deep(.el-radio) {
   display: flex;
   align-items: center;
-  height: 36px;
+  height: 32px;
   margin-right: 0;
+}
+.cred-select :deep(.el-radio__label) {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  overflow: hidden;
 }
 .cred-name {
   display: inline-block;
-  min-width: 90px;
+  width: 110px;
   text-align: left;
   font-weight: 600;
+  flex-shrink: 0;
 }
 .cred-tag {
-  margin-left: 6px;
+  margin-left: 8px;
+  flex-shrink: 0;
 }
 </style>
