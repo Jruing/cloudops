@@ -85,6 +85,7 @@ async def webshell_connect(
                 ssh_username = cred.username
 
         session_record = create_session_record(db, user, server, ssh_username)
+        auditor = CommandAuditor(session_record.id, SessionLocal)
         recorder = RecordingWriter(session_record.id, SessionLocal)
 
         # 创建交互式 shell 进程（伪终端）
