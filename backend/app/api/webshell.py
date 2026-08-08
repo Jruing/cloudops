@@ -217,3 +217,21 @@ def session_recording(
     except json.JSONDecodeError:
         frames = []
     return ok({"frames": frames, "format": rec.format})
+
+
+@router.delete("/sessions/{session_id}")
+def delete_session(
+    session_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("audit:delete")),
+):
+    """删除审计会话及其关联的命令日志与录屏记录（释放磁盘）。"""
+    session = db.get(WebShellSession, session_id)
+    if session is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")
+    # 级联删除子表
+    db.query(CommandLog).filter(CommandLog.session_id == session_id).delete()
+    db.query(SessionRecording).filter(SessionRecording.session_id == session_id).delete()
+    db.delete(session)
+    db.commit()
+    return ok(message="已删除")

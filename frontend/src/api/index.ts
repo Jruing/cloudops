@@ -57,4 +57,5 @@ export const auditApi = {
   sessions: () => http.get('/webshell/sessions'),
   commands: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/commands`),
   recording: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/recording`),
+  remove: (sessionId: number) => http.delete(`/webshell/sessions/${sessionId}`),
 }

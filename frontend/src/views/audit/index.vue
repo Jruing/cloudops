@@ -13,11 +13,12 @@
             <el-tag size="small" :type="row.status === 'active' ? 'success' : 'info'">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <div class="op-cell">
               <el-button size="small" @click="showCommands(row)">命令</el-button>
               <el-button size="small" type="primary" @click="showRecording(row)">回放</el-button>
+              <el-button size="small" type="danger" v-permission="'audit:delete'" @click="removeSession(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -67,6 +68,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { VideoPlay, VideoPause, CircleClose } from '@element-plus/icons-vue'
 import { auditApi } from '@/api'
 import { Terminal } from 'xterm'
@@ -108,6 +110,16 @@ async function showCommands(row: any) {
   cmdSession.value = row
   commands.value = await auditApi.commands(row.id)
   cmdVisible.value = true
+}
+async function removeSession(row: any) {
+  await ElMessageBox.confirm(
+    `确定删除会话 #${row.id} 的审计记录（含命令日志与录屏）？删除后不可恢复。`,
+    '删除审计',
+    { type: 'warning' }
+  )
+  await auditApi.remove(row.id)
+  ElMessage.success('已删除')
+  load()
 }
 
 function formatPos(v: number) {

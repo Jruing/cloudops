@@ -47,6 +47,7 @@ BUILTIN_PERMISSIONS: list[tuple[str, str, str]] = [
     ("cloud:sync", "触发同步", "button"),
     # 审计
     ("audit:view", "查看审计", "api"),
+    ("audit:delete", "删除审计", "button"),
 ]
 
 
