@@ -24,21 +24,50 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="cmdVisible" :title="`命令日志 - 会话 #${cmdSession?.id}`" width="640px">
-      <el-table :data="commands" max-height="400" size="small" border>
+    <el-dialog v-model="cmdVisible" :title="`命令日志 - 会话 #${cmdSession?.id}`" width="680px">
+      <el-table :data="commands" max-height="420" size="small" border stripe>
+        <el-table-column type="index" label="#" width="60" />
         <el-table-column prop="executed_at" label="时间" width="190" />
         <el-table-column prop="command" label="命令" />
       </el-table>
+      <template #footer>
+        <span class="cmd-total">共 {{ commands.length }} 条命令</span>
+        <el-button @click="cmdVisible = false">关闭</el-button>
+      </template>
     </el-dialog>
 
-    <el-dialog v-model="recVisible" :title="`终端回放 - 会话 #${recSession?.id}`" width="820px">
+    <el-dialog v-model="recVisible" :title="`终端回放 - 会话 #${recSession?.id}`" width="860px" @closed="stopReplay">
       <div ref="replayBox" class="replay-box"></div>
+      <div class="replay-controls">
+        <el-button-group>
+          <el-button size="small" :disabled="replayState !== 'playing'" @click="pauseReplay">
+            <el-icon><VideoPause /></el-icon>
+          </el-button>
+          <el-button size="small" :disabled="replayState === 'playing'" @click="resumeReplay">
+            <el-icon><VideoPlay /></el-icon>
+          </el-button>
+          <el-button size="small" @click="stopReplay">
+            <el-icon><CircleClose /></el-icon>
+          </el-button>
+        </el-button-group>
+        <el-slider
+          class="replay-slider"
+          :min="0" :max="replayTotal" :model-value="replayPos"
+          :format-tooltip="formatPos" :disabled="!replayReady"
+          @input="seekReplay"
+        />
+        <el-select v-model="replaySpeed" size="small" style="width: 90px">
+          <el-option v-for="s in [0.5, 1, 2, 4]" :key="s" :label="`${s}x`" :value="s" />
+        </el-select>
+        <span class="replay-time">{{ formatPos(replayPos) }} / {{ formatPos(replayTotal) }}</span>
+      </div>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { VideoPlay, VideoPause, CircleClose } from '@element-plus/icons-vue'
 import { auditApi } from '@/api'
 import { Terminal } from 'xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -52,6 +81,19 @@ const recVisible = ref(false)
 const cmdSession = ref<any>(null)
 const recSession = ref<any>(null)
 const replayBox = ref<HTMLElement | null>(null)
+
+// 回放状态
+const replayState = ref<'idle' | 'playing' | 'paused'>('idle')
+const replaySpeed = ref(1)
+const replayTotal = ref(0)
+const replayPos = ref(0)
+const replayReady = ref(false)
+let frames: [number, string][] = []
+let replayTimer: ReturnType<typeof setTimeout> | null = null
+let replayStartIdx = 0
+let replayElapsed = 0
+let term: Terminal | null = null
+let fit: FitAddon | null = null
 
 async function load() {
   loading.value = true
@@ -68,28 +110,108 @@ async function showCommands(row: any) {
   cmdVisible.value = true
 }
 
+function formatPos(v: number) {
+  const s = Math.max(0, Math.floor(v / 1000))
+  const m = Math.floor(s / 60)
+  const sec = String(s % 60).padStart(2, '0')
+  return `${m}:${sec}`
+}
+
+// ── 回放播放器 ──────────────────────────────────────────────────────
+
+function initTerminal() {
+  if (!replayBox.value) return
+  replayBox.value.innerHTML = ''
+  term = new Terminal({ convertEol: true, disableStdin: true })
+  fit = new FitAddon()
+  term.loadAddon(fit)
+  term.open(replayBox.value)
+  fit.fit()
+}
+
 async function showRecording(row: any) {
   recSession.value = row
   recVisible.value = true
-  // 等 dialog 渲染后初始化终端
-  setTimeout(async () => {
-    if (!replayBox.value) return
-    replayBox.value.innerHTML = ''
-    const term = new Terminal({ convertEol: true })
-    const fit = new FitAddon()
-    term.loadAddon(fit)
-    term.open(replayBox.value)
-    fit.fit()
-    const data = await auditApi.recording(row.id)
-    const frames: [number, string][] = data.frames || []
-    let lastTs = 0
-    for (const [ts, text] of frames) {
-      await new Promise((r) => setTimeout(r, Math.min((ts - lastTs) * 40, 300)))
-      lastTs = ts
-      term.write(text)
-    }
-  }, 300)
+  await new Promise((r) => setTimeout(r, 300)) // 等 dialog 渲染
+  initTerminal()
+  const data = await auditApi.recording(row.id)
+  frames = data.frames || []
+  replayTotal.value = frames.length ? frames[frames.length - 1][0] * 1000 : 0
+  replayPos.value = 0
+  replayReady.value = true
+  replayState.value = 'idle'
+  startReplay()
 }
+
+function replayTick() {
+  if (replayState.value !== 'playing') return
+  replayElapsed += 40 * replaySpeed.value
+  // 播放到当前时间点之前的所有帧
+  while (replayStartIdx < frames.length && frames[replayStartIdx][0] * 1000 <= replayElapsed) {
+    term?.write(frames[replayStartIdx][1])
+    replayStartIdx++
+  }
+  replayPos.value = Math.min(replayElapsed, replayTotal.value)
+  if (replayStartIdx >= frames.length) {
+    replayPos.value = replayTotal.value
+    replayState.value = 'idle'
+    return
+  }
+  replayTimer = setTimeout(replayTick, 40)
+}
+
+function startReplay() {
+  if (!replayReady.value || replayState.value === 'playing') return
+  if (replayStartIdx >= frames.length) {
+    // 重新开始
+    term?.clear()
+    replayStartIdx = 0
+    replayElapsed = 0
+  }
+  replayState.value = 'playing'
+  replayTimer = setTimeout(replayTick, 40)
+}
+
+function pauseReplay() {
+  if (replayTimer) clearTimeout(replayTimer)
+  replayState.value = 'paused'
+}
+
+function resumeReplay() {
+  startReplay()
+}
+
+function stopReplay() {
+  if (replayTimer) clearTimeout(replayTimer)
+  replayTimer = null
+  replayState.value = 'idle'
+  replayReady.value = false
+  replayStartIdx = 0
+  replayElapsed = 0
+  replayPos.value = 0
+  term?.reset()
+  term?.clear()
+}
+
+function seekReplay(v: number) {
+  // 定位到指定时间点
+  replayElapsed = v
+  replayPos.value = v
+  replayStartIdx = 0
+  term?.clear()
+  // 重放目标时间点之前的所有帧（瞬时）
+  while (replayStartIdx < frames.length && frames[replayStartIdx][0] * 1000 <= v) {
+    term?.write(frames[replayStartIdx][1])
+    replayStartIdx++
+  }
+  if (replayState.value !== 'playing') {
+    replayState.value = 'paused'
+  }
+}
+
+onBeforeUnmount(() => {
+  if (replayTimer) clearTimeout(replayTimer)
+})
 
 onMounted(load)
 </script>
@@ -101,16 +223,24 @@ onMounted(load)
   padding: 8px;
   border-radius: 4px;
 }
-.op-cell {
+.replay-controls {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.replay-slider {
+  flex: 1;
+}
+.replay-time {
+  color: #909399;
+  font-size: 12px;
   white-space: nowrap;
 }
-.op-cell :deep(.el-button) {
-  flex: 1;
-  min-width: 64px;
-  margin-left: 0;
-  padding-left: 8px;
-  padding-right: 8px;
+.cmd-total {
+  float: left;
+  color: #909399;
+  font-size: 13px;
+  line-height: 32px;
 }
 </style>

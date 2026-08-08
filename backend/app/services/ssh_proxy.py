@@ -1,6 +1,7 @@
 """asyncssh 代理连接封装：凭据解密、超时、连接管理。"""
 import asyncio
 import json
+import re
 import time
 
 import asyncssh
@@ -59,31 +60,47 @@ def _decode(data: bytes) -> str:
 
 
 class CommandAuditor:
-    """尽力而为的命令审计：从终端输出流中识别用户输入的命令行。
+    """命令审计：从用户输入流中提取命令。
 
-    原理：SSH 伪终端回显用户输入。当检测到行首出现提示符模式
-    （root@host:path# / $）时，把该行中提示符之后的内容视为一条命令。
-    MVP 接受识别不精确的已知限制。
+    原理：用户通过 WebShell 输入的内容会经过 ws_to_ssh 转发给 SSH。
+    命令在输入流中以回车（\\r 或 \\n）结束；过滤掉终端控制序列
+    （方向键、退格等），回车前的可打印文本即一条命令。
+
+    注意：只在【用户输入方向】调用 feed()，不要在 SSH 输出方向调用——
+    输出方向是命令回显，无法可靠分离提示符与命令。
     """
+
+    # 终端控制序列：ESC [ ... 字母、退格、方向键等
+    _CTRL_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\x7f|[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
     def __init__(self, session_id: int, db_factory):
         self.session_id = session_id
         self.db_factory = db_factory
-        self._pending = ""
+        self._buffer = ""
 
     def feed(self, text: str) -> None:
-        import re
+        self._buffer += text
+        # 以回车/换行分割出完整命令
+        while True:
+            idx = -1
+            for sep in ("\r\n", "\r", "\n"):
+                i = self._buffer.find(sep)
+                if i != -1 and (idx == -1 or i < idx):
+                    idx = i
+            if idx == -1:
+                break
+            raw = self._buffer[:idx]
+            self._buffer = self._buffer[idx + (2 if self._buffer[idx : idx + 2] == "\r\n" else 1) :]
+            cmd = self._CTRL_RE.sub("", raw).strip()
+            if cmd:
+                self._record(cmd)
 
-        self._pending += text
-        lines = self._pending.split("\n")
-        self._pending = lines.pop()  # 最后一段可能不完整，留待下轮
-        prompt_re = re.compile(r"[\w@.\-]+:[\w./~\-]*(?:[#$]|>\s?)\s*")
-        for line in lines:
-            m = prompt_re.search(line)
-            if m:
-                cmd = line[m.end() :].strip()
-                if cmd and not cmd.startswith("\x1b"):
-                    self._record(cmd)
+    def flush(self) -> None:
+        """会话结束时处理缓冲区剩余内容（可能没有回车结尾）。"""
+        cmd = self._CTRL_RE.sub("", self._buffer).strip()
+        self._buffer = ""
+        if cmd:
+            self._record(cmd)
 
     def _record(self, cmd: str) -> None:
         db = self.db_factory()
@@ -94,7 +111,6 @@ class CommandAuditor:
             db.rollback()
         finally:
             db.close()
-
 
 class RecordingWriter:
     """录屏回放数据：按 [时间戳, 输出] 序列追加写入。"""

@@ -110,8 +110,6 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
                         break
                     text = data if isinstance(data, str) else data.decode("utf-8", "replace")
                     await websocket.send_text(text)
-                    if auditor:
-                        auditor.feed(text)
                     if recorder:
                         recorder.feed(text)
             except Exception:  # noqa: BLE001
@@ -136,6 +134,8 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
                 session_record.ended_at = datetime.utcnow()
                 session_record.status = "closed"
                 db.commit()
+            if auditor:
+                auditor.flush()
             if recorder:
                 recorder.flush()
     except WebSocketDisconnect:
