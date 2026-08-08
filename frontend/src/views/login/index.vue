@@ -43,7 +43,7 @@ async function onLogin() {
     if (auth.user?.must_change_password) {
       ElMessage.warning('首次登录请修改密码')
     }
-    router.push((route.query.redirect as string) || '/servers')
+    router.push((route.query.redirect as string) || '/dashboard')
   } catch {
     // 错误提示由拦截器处理
   } finally {

@@ -13,8 +13,14 @@ const router = createRouter({
     {
       path: '/',
       component: () => import('@/layouts/MainLayout.vue'),
-      redirect: '/servers',
+      redirect: '/dashboard',
       children: [
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('@/views/dashboard/index.vue'),
+          meta: { title: '首页' },
+        },
         {
           path: 'servers',
           name: 'servers',
@@ -81,7 +87,7 @@ router.beforeEach(async (to) => {
   }
   const perm = to.meta.permission as string | undefined
   if (perm && !auth.hasPermission(perm)) {
-    return { path: '/servers' }
+    return { path: '/dashboard' }
   }
   return true
 })

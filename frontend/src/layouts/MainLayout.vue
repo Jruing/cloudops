@@ -3,6 +3,7 @@
     <el-aside width="210px" class="aside">
       <div class="logo">运维管理平台</div>
       <el-menu :default-active="$route.path" router background-color="#001529" text-color="#bbb" active-text-color="#fff">
+        <el-menu-item index="/dashboard">首页</el-menu-item>
         <el-menu-item v-if="has('menu:server')" index="/servers">服务器管理</el-menu-item>
         <el-menu-item v-if="has('menu:service')" index="/services">业务服务</el-menu-item>
         <el-menu-item v-if="has('menu:cloud')" index="/clouds">云账号</el-menu-item>
