@@ -1,6 +1,36 @@
 <template>
   <div>
     <el-card>
+      <el-form inline class="filter-bar">
+        <el-form-item label="IP">
+          <el-input v-model="filters.ip" placeholder="按 IP 过滤" clearable style="width: 150px" @keyup.enter="load" />
+        </el-form-item>
+        <el-form-item label="云厂商">
+          <el-select v-model="filters.cloud_provider" placeholder="全部" clearable style="width: 120px">
+            <el-option label="手动" value="manual" />
+            <el-option label="阿里云" value="aliyun" />
+            <el-option label="腾讯云" value="tencent" />
+            <el-option label="AWS" value="aws" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="来源">
+          <el-select v-model="filters.source" placeholder="全部" clearable style="width: 110px">
+            <el-option label="同步" value="sync" />
+            <el-option label="手动" value="manual" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="filters.status" placeholder="全部" clearable style="width: 120px">
+            <el-option label="运行中" value="running" />
+            <el-option label="已停止" value="stopped" />
+            <el-option label="未知" value="unknown" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="load">查询</el-button>
+          <el-button @click="resetFilters">重置</el-button>
+        </el-form-item>
+      </el-form>
       <div class="toolbar">
         <el-button type="primary" v-permission="'server:create'" @click="openDialog()">录入服务器</el-button>
         <el-button @click="load">刷新</el-button>
@@ -50,6 +80,14 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="pager">
+        <el-pagination
+          background layout="total, prev, pager, next, sizes"
+          :total="total" :page-size="pageSize" :current-page="page"
+          :page-sizes="[10, 20, 50, 100]"
+          @current-change="onPageChange" @size-change="onSizeChange"
+        />
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑服务器' : '录入服务器'" width="680px">
@@ -155,6 +193,11 @@ const previewLoading = ref(false)
 const syncLoading = ref(false)
 const selectedIds = ref<string[]>([])
 
+// 查询条件 + 分页
+const filters = ref<Record<string, string>>({ ip: '', cloud_provider: '', source: '', status: '' })
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 const form = reactive<any>({
   id: 0, name: '', ip: '', cloud_provider: 'manual', region: '',
   ssh_port: 22, ssh_username: 'root', ssh_password: '',
@@ -182,7 +225,14 @@ const formRules = {
 async function load() {
   loading.value = true
   try {
-    servers.value = await serverApi.list()
+    const params: Record<string, unknown> = {
+      ...filters.value,
+      page: page.value,
+      page_size: pageSize.value,
+    }
+    const data = await serverApi.list(params)
+    servers.value = data.items || []
+    total.value = data.total || 0
     services.value = await serviceApi.list()
     try {
       cloudAccounts.value = await cloudApi.list()
@@ -192,6 +242,23 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function resetFilters() {
+  filters.value = { ip: '', cloud_provider: '', source: '', status: '' }
+  page.value = 1
+  load()
+}
+
+function onPageChange(p: number) {
+  page.value = p
+  load()
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size
+  page.value = 1
+  load()
 }
 
 function providerName(p: string) {
@@ -292,6 +359,15 @@ onMounted(load)
 <style scoped>
 .toolbar {
   margin-bottom: 12px;
+}
+.filter-bar :deep(.el-form-item) {
+  margin-bottom: 12px;
+  margin-right: 12px;
+}
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 .op-cell {
   display: flex;

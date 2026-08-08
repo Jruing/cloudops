@@ -49,14 +49,44 @@ def _apply_credential(s: Server, body) -> None:
 def list_servers(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    ip: str = "",
+    cloud_provider: str = "",
+    source: str = "",
+    status: str = "",
+    page: int = 0,
+    page_size: int = 20,
 ):
-    """返回当前用户有权限的服务器列表（管理员返回全部）。"""
-    servers = db.query(Server).order_by(Server.id).all()
+    """服务器列表。
+
+    - 带 page 参数：返回 {total, items} 分页结构（支持 ip/cloud_provider/source/status 过滤）
+    - 不带 page：返回全量数组（兼容角色/服务绑定的下拉选择）
+    """
+    query = db.query(Server)
+    if ip:
+        query = query.filter(Server.ip.like(f"%{ip}%"))
+    if cloud_provider:
+        query = query.filter(Server.cloud_provider == cloud_provider)
+    if source:
+        query = query.filter(Server.source == source)
+    if status:
+        query = query.filter(Server.status == status)
+
+    servers = query.order_by(Server.id).all()
+
+    # 权限过滤：管理员全部，普通用户只看绑定的
     if any(r.code == "admin" for r in user.roles):
         result = servers
     else:
         result = [s for s in servers if has_resource(user, "server", s.id)]
-    return ok([_server_out(s) for s in result])
+
+    # 兼容模式：不带 page 返回全量数组
+    if not page:
+        return ok([_server_out(s) for s in result])
+
+    total = len(result)
+    start = (page - 1) * page_size
+    items = [_server_out(s) for s in result[start : start + page_size]]
+    return ok({"total": total, "items": items})
 
 
 @router.get("/{server_id}")

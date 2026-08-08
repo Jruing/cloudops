@@ -28,7 +28,7 @@ export const roleApi = {
 }
 
 export const serverApi = {
-  list: () => http.get('/servers'),
+  list: (params?: Record<string, unknown>) => http.get('/servers', { params }),
   get: (id: number) => http.get(`/servers/${id}`),
   create: (data: unknown) => http.post('/servers', data),
   update: (id: number, data: unknown) => http.put(`/servers/${id}`, data),
