@@ -1,6 +1,15 @@
 <template>
   <div>
     <el-card>
+      <el-form inline class="filter-bar">
+        <el-form-item label="名称">
+          <el-input v-model="filters.name" placeholder="按名称过滤" clearable style="width: 160px" @keyup.enter="load" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="load">查询</el-button>
+          <el-button @click="resetFilters">重置</el-button>
+        </el-form-item>
+      </el-form>
       <div class="toolbar">
         <el-button type="primary" v-permission="'role:create'" @click="openDialog()">新建角色</el-button>
         <el-button @click="load">刷新</el-button>
@@ -32,6 +41,14 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="pager">
+        <el-pagination
+          background layout="total, prev, pager, next, sizes"
+          :total="total" :page-size="pageSize" :current-page="page"
+          :page-sizes="[10, 20, 50, 100]"
+          @current-change="onPageChange" @size-change="onSizeChange"
+        />
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑角色' : '新建角色'" width="420px">
@@ -101,6 +118,12 @@ const resourceTarget = ref<any>(null)
 const checkedPerms = ref<number[]>([])
 const resourceType = ref('server')
 const checkedResources = ref<number[]>([])
+
+// 查询条件 + 分页
+const filters = ref<Record<string, string>>({ name: '' })
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 const form = reactive<any>({ id: 0, name: '', code: '', description: '' })
 
 const formRef = ref()
@@ -129,13 +152,37 @@ const resourceOptions = computed(() =>
 async function load() {
   loading.value = true
   try {
-    roles.value = await roleApi.list()
+    const params: Record<string, unknown> = {
+      ...filters.value,
+      page: page.value,
+      page_size: pageSize.value,
+    }
+    const data = await roleApi.list(params)
+    roles.value = data.items || []
+    total.value = data.total || 0
     allPerms.value = await roleApi.permissions()
     servers.value = await serverApi.list()
     services.value = await serviceApi.list()
   } finally {
     loading.value = false
   }
+}
+
+function resetFilters() {
+  filters.value = { name: '' }
+  page.value = 1
+  load()
+}
+
+function onPageChange(p: number) {
+  page.value = p
+  load()
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size
+  page.value = 1
+  load()
 }
 
 function openDialog(row?: any) {
@@ -203,6 +250,15 @@ onMounted(load)
 <style scoped>
 .toolbar {
   margin-bottom: 12px;
+}
+.filter-bar :deep(.el-form-item) {
+  margin-bottom: 12px;
+  margin-right: 12px;
+}
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 .group-label {
   font-weight: 600;

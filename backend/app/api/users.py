@@ -30,9 +30,29 @@ def _user_out(u: User) -> dict:
 def list_users(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("user:list")),
+    username: str = "",
+    page: int = 0,
+    page_size: int = 20,
 ):
-    users = db.query(User).order_by(User.id).all()
-    return ok([_user_out(u) for u in users])
+    """用户列表。
+
+    - 带 page 参数：返回 {total, items} 分页结构（支持 username 过滤）
+    - 不带 page：返回全量数组（兼容角色分配用户等场景）
+    """
+    query = db.query(User)
+    if username:
+        query = query.filter(User.username.like(f"%{username}%"))
+
+    users = query.order_by(User.id).all()
+
+    # 兼容模式：不带 page 返回全量数组
+    if not page:
+        return ok([_user_out(u) for u in users])
+
+    total = len(users)
+    start = (page - 1) * page_size
+    items = [_user_out(u) for u in users[start : start + page_size]]
+    return ok({"total": total, "items": items})
 
 
 @router.post("")

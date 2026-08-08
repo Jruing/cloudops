@@ -36,9 +36,29 @@ def _role_out(r: Role) -> dict:
 def list_roles(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("role:list")),
+    name: str = "",
+    page: int = 0,
+    page_size: int = 20,
 ):
-    roles = db.query(Role).order_by(Role.id).all()
-    return ok([_role_out(r) for r in roles])
+    """角色列表。
+
+    - 带 page 参数：返回 {total, items} 分页结构（支持 name 过滤）
+    - 不带 page：返回全量数组（兼容用户/角色分配下拉等场景）
+    """
+    query = db.query(Role)
+    if name:
+        query = query.filter(Role.name.like(f"%{name}%"))
+
+    roles = query.order_by(Role.id).all()
+
+    # 兼容模式：不带 page 返回全量数组
+    if not page:
+        return ok([_role_out(r) for r in roles])
+
+    total = len(roles)
+    start = (page - 1) * page_size
+    items = [_role_out(r) for r in roles[start : start + page_size]]
+    return ok({"total": total, "items": items})
 
 
 @router.post("")

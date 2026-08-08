@@ -9,14 +9,14 @@ export const authApi = {
 }
 
 export const userApi = {
-  list: () => http.get('/users'),
+  list: (params?: Record<string, unknown>) => http.get('/users', { params }),
   create: (data: unknown) => http.post('/users', data),
   update: (id: number, data: unknown) => http.put(`/users/${id}`, data),
   remove: (id: number) => http.delete(`/users/${id}`),
 }
 
 export const roleApi = {
-  list: () => http.get('/roles'),
+  list: (params?: Record<string, unknown>) => http.get('/roles', { params }),
   create: (data: unknown) => http.post('/roles', data),
   update: (id: number, data: unknown) => http.put(`/roles/${id}`, data),
   remove: (id: number) => http.delete(`/roles/${id}`),
