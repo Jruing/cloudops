@@ -1,7 +1,7 @@
 """WebShell API：WebSocket 终端连接、审计查询（会话/命令/回放）。"""
 import asyncio
 import json
-
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
 
@@ -154,12 +154,47 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
 def list_sessions(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("audit:view")),
+    ip: str = "",
+    username: str = "",
+    start_begin: str = "",
+    start_end: str = "",
 ):
-    sessions = db.query(WebShellSession).order_by(WebShellSession.id.desc()).limit(200).all()
+    """审计会话列表，支持按 IP / 用户名 / 开始时间范围过滤。"""
+    query = db.query(WebShellSession)
+
+    # 按用户名过滤（先查出匹配用户 id）
+    if username:
+        users = db.query(User).filter(User.username.like(f"%{username}%")).all()
+        user_ids = [u.id for u in users]
+        if not user_ids:
+            return ok([])
+        query = query.filter(WebShellSession.user_id.in_(user_ids))
+
+    # 按开始时间范围过滤（yyyy-mm-dd hh:mm:ss，转 datetime 比较）
+    if start_begin:
+        try:
+            query = query.filter(
+                WebShellSession.started_at >= datetime.strptime(start_begin, "%Y-%m-%d %H:%M:%S")
+            )
+        except ValueError:
+            raise HTTPException(status_code=400, detail="开始时间格式应为 yyyy-mm-dd hh:mm:ss")
+    if start_end:
+        try:
+            query = query.filter(
+                WebShellSession.started_at <= datetime.strptime(start_end, "%Y-%m-%d %H:%M:%S")
+            )
+        except ValueError:
+            raise HTTPException(status_code=400, detail="开始时间格式应为 yyyy-mm-dd hh:mm:ss")
+
+    sessions = query.order_by(WebShellSession.id.desc()).limit(500).all()
+
     result = []
     for s in sessions:
         user = db.get(User, s.user_id)
         server = db.get(Server, s.server_id)
+        # IP 过滤（server 可能不存在）
+        if ip and (server is None or ip not in (server.ip or "")):
+            continue
         result.append(
             {
                 "id": s.id,

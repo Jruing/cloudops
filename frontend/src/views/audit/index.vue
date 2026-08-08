@@ -1,6 +1,25 @@
 <template>
   <div>
     <el-card>
+      <el-form inline class="filter-bar">
+        <el-form-item label="IP">
+          <el-input v-model="filters.ip" placeholder="按 IP 过滤" clearable style="width: 160px" @keyup.enter="load" />
+        </el-form-item>
+        <el-form-item label="用户名">
+          <el-input v-model="filters.username" placeholder="按用户名过滤" clearable style="width: 160px" @keyup.enter="load" />
+        </el-form-item>
+        <el-form-item label="开始时间">
+          <el-date-picker
+            v-model="timeRange" type="datetimerange"
+            range-separator="至" start-placeholder="开始" end-placeholder="结束"
+            value-format="YYYY-MM-DD HH:mm:ss" style="width: 360px"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="load">查询</el-button>
+          <el-button @click="resetFilters">重置</el-button>
+        </el-form-item>
+      </el-form>
       <el-table :data="sessions" v-loading="loading" border stripe>
         <el-table-column prop="id" label="会话ID" width="90" />
         <el-table-column prop="username" label="用户" width="120" />
@@ -84,6 +103,9 @@ const cmdSession = ref<any>(null)
 const recSession = ref<any>(null)
 const replayBox = ref<HTMLElement | null>(null)
 
+// 查询条件
+const filters = ref<Record<string, string>>({ ip: '', username: '' })
+const timeRange = ref<[string, string] | null>(null)
 // 回放状态
 const replayState = ref<'idle' | 'playing' | 'paused'>('idle')
 const replaySpeed = ref(1)
@@ -100,10 +122,21 @@ let fit: FitAddon | null = null
 async function load() {
   loading.value = true
   try {
-    sessions.value = await auditApi.sessions()
+    const params: Record<string, string> = { ...filters.value }
+    if (timeRange.value && timeRange.value.length === 2) {
+      params.start_begin = timeRange.value[0]
+      params.start_end = timeRange.value[1]
+    }
+    sessions.value = await auditApi.sessions(params)
   } finally {
     loading.value = false
   }
+}
+
+function resetFilters() {
+  filters.value = { ip: '', username: '' }
+  timeRange.value = null
+  load()
 }
 
 async function showCommands(row: any) {
@@ -234,6 +267,13 @@ onMounted(load)
   background: #000;
   padding: 8px;
   border-radius: 4px;
+}
+.filter-bar {
+  margin-bottom: 4px;
+}
+.filter-bar :deep(.el-form-item) {
+  margin-bottom: 12px;
+  margin-right: 12px;
 }
 .replay-controls {
   display: flex;

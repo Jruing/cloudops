@@ -54,7 +54,8 @@ export const cloudApi = {
   syncPreview: (id: number) => http.post(`/clouds/${id}/sync-preview`),
 }
 export const auditApi = {
-  sessions: () => http.get('/webshell/sessions'),
+  sessions: (params?: Record<string, string>) =>
+    http.get('/webshell/sessions', { params }),
   commands: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/commands`),
   recording: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/recording`),
   remove: (sessionId: number) => http.delete(`/webshell/sessions/${sessionId}`),
