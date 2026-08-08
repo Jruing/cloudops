@@ -20,11 +20,13 @@
           </template>
         </el-table-column>
         <el-table-column prop="last_sync_at" label="上次同步" width="180" />
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" type="success" v-permission="'cloud:sync'" :loading="syncingId === row.id" @click="sync(row)">同步</el-button>
-            <el-button size="small" v-permission="'cloud:update'" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" v-permission="'cloud:delete'" @click="remove(row)">删除</el-button>
+            <div class="op-cell">
+              <el-button size="small" type="success" v-permission="'cloud:sync'" :loading="syncingId === row.id" @click="sync(row)">同步</el-button>
+              <el-button size="small" v-permission="'cloud:update'" @click="openDialog(row)">编辑</el-button>
+              <el-button size="small" type="danger" v-permission="'cloud:delete'" @click="remove(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -137,5 +139,17 @@ onMounted(load)
 <style scoped>
 .toolbar {
   margin-bottom: 12px;
+}
+.op-cell {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.op-cell :deep(.el-button) {
+  flex: 1;
+  min-width: 64px;
+  margin-left: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 </style>

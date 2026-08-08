@@ -40,11 +40,13 @@
             <el-tag v-for="sv in row.services" :key="sv.id" size="small" style="margin-right: 4px">{{ sv.name }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" type="primary" v-permission="'webshell:connect'" @click="openTerminal(row)">WebShell</el-button>
-            <el-button size="small" v-permission="'server:update'" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" v-permission="'server:delete'" @click="remove(row)">删除</el-button>
+            <div class="op-cell">
+              <el-button size="small" type="primary" v-permission="'webshell:connect'" @click="openTerminal(row)">WebShell</el-button>
+              <el-button size="small" v-permission="'server:update'" @click="openDialog(row)">编辑</el-button>
+              <el-button size="small" type="danger" v-permission="'server:delete'" @click="remove(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -175,5 +177,17 @@ onMounted(load)
 <style scoped>
 .toolbar {
   margin-bottom: 12px;
+}
+.op-cell {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.op-cell :deep(.el-button) {
+  flex: 1;
+  min-width: 64px;
+  margin-left: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 </style>

@@ -13,10 +13,12 @@
             <el-tag size="small" :type="row.status === 'active' ? 'success' : 'info'">{{ row.status }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" @click="showCommands(row)">命令</el-button>
-            <el-button size="small" type="primary" @click="showRecording(row)">回放</el-button>
+            <div class="op-cell">
+              <el-button size="small" @click="showCommands(row)">命令</el-button>
+              <el-button size="small" type="primary" @click="showRecording(row)">回放</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -98,5 +100,17 @@ onMounted(load)
   background: #000;
   padding: 8px;
   border-radius: 4px;
+}
+.op-cell {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.op-cell :deep(.el-button) {
+  flex: 1;
+  min-width: 64px;
+  margin-left: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 </style>

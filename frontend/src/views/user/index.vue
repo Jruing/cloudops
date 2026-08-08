@@ -20,10 +20,12 @@
             <el-tag :type="row.is_active ? 'success' : 'danger'">{{ row.is_active ? '启用' : '禁用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" v-permission="'user:update'" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" v-permission="'user:delete'" @click="remove(row)">删除</el-button>
+            <div class="op-cell">
+              <el-button size="small" v-permission="'user:update'" @click="openDialog(row)">编辑</el-button>
+              <el-button size="small" type="danger" v-permission="'user:delete'" @click="remove(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -129,5 +131,17 @@ onMounted(load)
 <style scoped>
 .toolbar {
   margin-bottom: 12px;
+}
+.op-cell {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.op-cell :deep(.el-button) {
+  flex: 1;
+  min-width: 64px;
+  margin-left: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 </style>
