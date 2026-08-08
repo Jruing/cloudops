@@ -33,21 +33,21 @@
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑云账号' : '添加云账号'" width="500px">
-      <el-form :model="form" label-width="100px">
-        <el-form-item label="云厂商" required>
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
+        <el-form-item label="云厂商" prop="provider">
           <el-select v-model="form.provider" :disabled="!!form.id">
             <el-option label="阿里云" value="aliyun" />
             <el-option label="腾讯云" value="tencent" />
             <el-option label="AWS" value="aws" />
           </el-select>
         </el-form-item>
-        <el-form-item label="名称" required>
-          <el-input v-model="form.name" />
+        <el-form-item label="名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入账号名称" />
         </el-form-item>
-        <el-form-item label="AccessKey" required>
+        <el-form-item :label="keyLabel1" prop="access_key">
           <el-input v-model="form.access_key" type="password" show-password :placeholder="form.id ? '留空则不修改' : ''" />
         </el-form-item>
-        <el-form-item label="SecretKey" required>
+        <el-form-item :label="keyLabel2" prop="secret_key">
           <el-input v-model="form.secret_key" type="password" show-password :placeholder="form.id ? '留空则不修改' : ''" />
         </el-form-item>
         <el-form-item label="地域">
@@ -63,19 +63,55 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { cloudApi } from '@/api'
-
 const accounts = ref<any[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const syncingId = ref<number | null>(null)
 
+// 各云厂商 API 密钥字段名
+const KEY_LABELS: Record<string, [string, string]> = {
+  aliyun: ['AccessKeyId', 'AccessKeySecret'],
+  tencent: ['SecretId', 'SecretKey'],
+  aws: ['Access Key ID', 'Secret Access Key'],
+}
+const keyLabel1 = computed(() => KEY_LABELS[form.provider]?.[0] ?? 'AccessKey')
+const keyLabel2 = computed(() => KEY_LABELS[form.provider]?.[1] ?? 'SecretKey')
 const form = reactive<any>({
   id: 0, provider: 'aliyun', name: '', access_key: '', secret_key: '', regions: '',
 })
 
+const formRef = ref()
+const formRules = {
+  provider: [{ required: true, message: '请选择云厂商', trigger: 'change' }],
+  name: [{ required: true, message: '请输入账号名称', trigger: 'blur' }],
+  access_key: [
+    {
+      validator: (_rule: unknown, value: string, callback: (err?: Error) => void) => {
+        if (!form.id && !value) {
+          callback(new Error(`请输入 ${keyLabel1.value}`))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+  secret_key: [
+    {
+      validator: (_rule: unknown, value: string, callback: (err?: Error) => void) => {
+        if (!form.id && !value) {
+          callback(new Error(`请输入 ${keyLabel2.value}`))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+}
 async function load() {
   loading.value = true
   try {
@@ -101,6 +137,11 @@ function openDialog(row?: any) {
 }
 
 async function save() {
+  try {
+    await formRef.value.validate()
+  } catch {
+    return // 验证未通过，阻止提交
+  }
   const payload = {
     provider: form.provider, name: form.name, regions: form.regions,
     access_key: form.access_key || undefined, secret_key: form.secret_key || undefined,
