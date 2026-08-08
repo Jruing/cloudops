@@ -1,0 +1,39 @@
+[project]
+name = "ops-platform-backend"
+version = "0.1.0"
+description = "运维综合管理平台后端（FastAPI + SQLAlchemy + asyncssh）"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.19.0",
+    "alibabacloud-ecs20140526>=7.9.6",
+    "asyncssh>=2.24.0",
+    "bcrypt>=5.0.0",
+    "boto3>=1.43.67",
+    "fastapi>=0.141.1",
+    "pydantic>=2",
+    "pydantic-settings>=2.15.0",
+    "pymysql>=1.2.0",
+    "python-jose[cryptography]>=3.5.0",
+    "sqlalchemy>=2.0",
+    "tencentcloud-sdk-python>=3.1.152",
+    "uvicorn[standard]>=0.52.1",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+]

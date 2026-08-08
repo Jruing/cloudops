@@ -1,0 +1,140 @@
+"""角色管理 API：CRUD、角色-权限绑定、角色-资源绑定。"""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.deps import require_permission
+from app.db.session import get_db
+from app.models.user import Permission, Role, RoleResource, User
+from app.schemas.base import ok
+from app.schemas.user import (
+    RoleBindPermissions,
+    RoleBindResources,
+    RoleCreate,
+    RoleOut,
+    RoleUpdate,
+)
+
+router = APIRouter(prefix="/api/roles", tags=["roles"])
+
+
+def _role_out(r: Role) -> dict:
+    return RoleOut(
+        id=r.id,
+        name=r.name,
+        code=r.code,
+        description=r.description,
+        is_builtin=r.is_builtin,
+        permissions=[{"id": p.id, "code": p.code, "name": p.name, "type": p.type} for p in r.permissions],
+        resources=[
+            {"resource_type": res.resource_type, "resource_id": res.resource_id}
+            for res in r.resources
+        ],
+    ).model_dump()
+
+
+@router.get("")
+def list_roles(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:list")),
+):
+    roles = db.query(Role).order_by(Role.id).all()
+    return ok([_role_out(r) for r in roles])
+
+
+@router.post("")
+def create_role(
+    body: RoleCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:create")),
+):
+    if db.query(Role).filter(Role.code == body.code).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="角色编码已存在")
+    role = Role(name=body.name, code=body.code, description=body.description)
+    db.add(role)
+    db.commit()
+    db.refresh(role)
+    return ok(_role_out(role))
+
+
+@router.put("/{role_id}")
+def update_role(
+    role_id: int,
+    body: RoleUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:update")),
+):
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="角色不存在")
+    if body.name is not None:
+        role.name = body.name
+    if body.description is not None:
+        role.description = body.description
+    db.commit()
+    db.refresh(role)
+    return ok(_role_out(role))
+
+
+@router.delete("/{role_id}")
+def delete_role(
+    role_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:delete")),
+):
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="角色不存在")
+    if role.is_builtin:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="不允许删除内置角色")
+    db.delete(role)
+    db.commit()
+    return ok(message="已删除")
+
+
+@router.put("/{role_id}/permissions")
+def bind_permissions(
+    role_id: int,
+    body: RoleBindPermissions,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:bind-permission")),
+):
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="角色不存在")
+    role.permissions = db.query(Permission).filter(Permission.id.in_(body.permission_ids)).all()
+    db.commit()
+    db.refresh(role)
+    return ok(_role_out(role))
+
+
+@router.put("/{role_id}/resources")
+def bind_resources(
+    role_id: int,
+    body: RoleBindResources,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:bind-resource")),
+):
+    if body.resource_type not in ("server", "business_service"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="resource_type 无效")
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="角色不存在")
+    # 重建该类型的资源绑定
+    db.query(RoleResource).filter(
+        RoleResource.role_id == role_id,
+        RoleResource.resource_type == body.resource_type,
+    ).delete()
+    for rid in body.resource_ids:
+        db.add(RoleResource(role_id=role_id, resource_type=body.resource_type, resource_id=rid))
+    db.commit()
+    db.refresh(role)
+    return ok(_role_out(role))
+
+
+@router.get("/permissions")
+def list_permissions(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:list")),
+):
+    perms = db.query(Permission).order_by(Permission.id).all()
+    return ok([{"id": p.id, "code": p.code, "name": p.name, "type": p.type} for p in perms])

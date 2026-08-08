@@ -1,0 +1,135 @@
+"""服务器管理 API：CRUD（手动录入）、SSH 凭据绑定、权限过滤。"""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_current_user, has_resource, require_permission
+from app.core.security import encrypt_credential
+from app.db.session import get_db
+from app.models.asset import BusinessService, Server
+from app.models.user import User
+from app.schemas.asset import ServerCreate, ServerOut, ServerUpdate
+from app.schemas.base import ok
+
+router = APIRouter(prefix="/api/servers", tags=["servers"])
+
+
+def _server_out(s: Server) -> dict:
+    return ServerOut(
+        id=s.id,
+        name=s.name,
+        ip=s.ip,
+        region=s.region,
+        cloud_provider=s.cloud_provider,
+        instance_id=s.instance_id,
+        source=s.source,
+        ssh_port=s.ssh_port,
+        ssh_username=s.ssh_username,
+        has_credential=bool(s.ssh_credential_encrypted),
+        credential_type=s.credential_type,
+        os=s.os,
+        status=s.status,
+        remark=s.remark,
+        created_at=s.created_at.isoformat() if s.created_at else None,
+        services=[{"id": sv.id, "name": sv.name, "code": sv.code} for sv in s.services],
+    ).model_dump()
+
+
+def _apply_credential(s: Server, body) -> None:
+    """将请求中的明文凭据加密入库；未提供则保持不变。"""
+    if body.ssh_password:
+        s.ssh_credential_encrypted = encrypt_credential(body.ssh_password)
+        s.credential_type = "password"
+    elif body.ssh_private_key:
+        s.ssh_credential_encrypted = encrypt_credential(body.ssh_private_key)
+        s.credential_type = "private_key"
+
+
+@router.get("")
+def list_servers(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """返回当前用户有权限的服务器列表（管理员返回全部）。"""
+    servers = db.query(Server).order_by(Server.id).all()
+    if any(r.code == "admin" for r in user.roles):
+        result = servers
+    else:
+        result = [s for s in servers if has_resource(user, "server", s.id)]
+    return ok([_server_out(s) for s in result])
+
+
+@router.get("/{server_id}")
+def get_server(
+    server_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    server = db.get(Server, server_id)
+    if server is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="服务器不存在")
+    if not has_resource(user, "server", server_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问该服务器")
+    return ok(_server_out(server))
+
+
+@router.post("")
+def create_server(
+    body: ServerCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("server:create")),
+):
+    server = Server(
+        name=body.name,
+        ip=body.ip,
+        region=body.region,
+        cloud_provider=body.cloud_provider,
+        source="manual",
+        ssh_port=body.ssh_port,
+        ssh_username=body.ssh_username,
+        os=body.os,
+        status=body.status,
+        remark=body.remark,
+    )
+    _apply_credential(server, body)
+    if body.service_ids:
+        server.services = db.query(BusinessService).filter(BusinessService.id.in_(body.service_ids)).all()
+    db.add(server)
+    db.commit()
+    db.refresh(server)
+    return ok(_server_out(server))
+
+
+@router.put("/{server_id}")
+def update_server(
+    server_id: int,
+    body: ServerUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("server:update")),
+):
+    server = db.get(Server, server_id)
+    if server is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="服务器不存在")
+    for field in ("name", "ip", "region", "ssh_port", "ssh_username", "os", "status", "remark"):
+        val = getattr(body, field)
+        if val is not None:
+            setattr(server, field, val)
+    _apply_credential(server, body)
+    if body.service_ids is not None:
+        server.services = db.query(BusinessService).filter(BusinessService.id.in_(body.service_ids)).all()
+    db.commit()
+    db.refresh(server)
+    return ok(_server_out(server))
+
+
+@router.delete("/{server_id}")
+def delete_server(
+    server_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("server:delete")),
+):
+    server = db.get(Server, server_id)
+    if server is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="服务器不存在")
+    db.delete(server)
+    db.commit()
+    return ok(message="已删除")

@@ -1,0 +1,28 @@
+"""ORM 模型统一导出（供 Alembic autogenerate 与 init_db 使用）。"""
+from app.models.asset import BusinessService, Server, ServerServiceLink
+from app.models.cloud import CloudAccount
+from app.models.user import (
+    Permission,
+    Role,
+    RolePermission,
+    RoleResource,
+    User,
+    UserRole,
+)
+from app.models.webshell import CommandLog, SessionRecording, WebShellSession
+
+__all__ = [
+    "BusinessService",
+    "CloudAccount",
+    "CommandLog",
+    "Permission",
+    "Role",
+    "RolePermission",
+    "RoleResource",
+    "Server",
+    "ServerServiceLink",
+    "SessionRecording",
+    "User",
+    "UserRole",
+    "WebShellSession",
+]

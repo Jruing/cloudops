@@ -1,0 +1,5 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `C:/Users/YaoJiaRui/AppData/Roaming/uv/python/cpython-3.12.13-windows-x86_64-none/python.exe .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "后端质量检查标准"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端质量检查标准"}
+{"file": ".trellis/tasks/08-08-fullstack-app/design.md", "reason": "设计基线用于核对实现"}
+{"file": ".trellis/tasks/08-08-fullstack-app/implement.md", "reason": "实施清单用于核对进度"}
