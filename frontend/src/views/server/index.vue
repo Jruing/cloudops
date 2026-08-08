@@ -121,8 +121,17 @@
         <el-form-item label="SSH用户" prop="ssh_username">
           <el-input v-model="form.ssh_username" />
         </el-form-item>
-        <el-form-item label="SSH密码" prop="ssh_password">
+        <el-form-item label="凭据类型">
+          <el-radio-group v-model="form.credential_type">
+            <el-radio-button value="password">密码</el-radio-button>
+            <el-radio-button value="private_key">私钥</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="form.credential_type === 'password'" label="SSH密码" prop="ssh_password">
           <el-input v-model="form.ssh_password" type="password" show-password placeholder="留空则不修改" />
+        </el-form-item>
+        <el-form-item v-else label="SSH私钥" prop="ssh_private_key">
+          <el-input v-model="form.ssh_private_key" type="textarea" :rows="5" placeholder="粘贴 PEM 私钥内容（-----BEGIN RSA PRIVATE KEY-----...）；留空则不修改" />
         </el-form-item>
         <el-form-item label="关联服务">
           <el-select v-model="form.service_ids" multiple filterable style="width: 100%">
@@ -200,7 +209,8 @@ const page = ref(1)
 const pageSize = ref(20)
 const form = reactive<any>({
   id: 0, name: '', ip: '', cloud_provider: 'manual', region: '',
-  ssh_port: 22, ssh_username: 'root', ssh_password: '',
+  ssh_port: 22, ssh_username: 'root', credential_type: 'password',
+  ssh_password: '', ssh_private_key: '',
   service_ids: [], remark: '',
 })
 
@@ -221,6 +231,31 @@ const formRules = {
     { type: 'number', min: 1, max: 65535, message: '端口范围 1-65535', trigger: 'change' },
   ],
   ssh_username: [{ required: true, message: '请输入 SSH 用户', trigger: 'blur' }],
+  ssh_password: [
+    {
+      validator: (_rule: unknown, value: string, callback: (err?: Error) => void) => {
+        // 新建 + 密码模式时必填；编辑时留空表示不修改
+        if (!form.id && form.credential_type === 'password' && !value) {
+          callback(new Error('请输入 SSH 密码'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+  ssh_private_key: [
+    {
+      validator: (_rule: unknown, value: string, callback: (err?: Error) => void) => {
+        if (!form.id && form.credential_type === 'private_key' && !value) {
+          callback(new Error('请输入 SSH 私钥'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
 }
 async function load() {
   loading.value = true
@@ -273,7 +308,9 @@ function openDialog(row?: any) {
     id: row?.id || 0, name: row?.name || '', ip: row?.ip || '',
     cloud_provider: row?.cloud_provider || 'manual', region: row?.region || '',
     ssh_port: row?.ssh_port || 22, ssh_username: row?.ssh_username || 'root',
-    ssh_password: '', service_ids: (row?.services || []).map((s: any) => s.id),
+    credential_type: row?.credential_type || 'password',
+    ssh_password: '', ssh_private_key: '',
+    service_ids: (row?.services || []).map((s: any) => s.id),
     remark: row?.remark || '',
   })
   entryMode.value = 'manual'
@@ -289,11 +326,21 @@ async function save() {
   } catch {
     return // 验证未通过，阻止提交
   }
-  const payload = {
+  const payload: Record<string, unknown> = {
     name: form.name, ip: form.ip, cloud_provider: form.cloud_provider,
     region: form.region, ssh_port: form.ssh_port, ssh_username: form.ssh_username,
-    ssh_password: form.ssh_password || undefined, remark: form.remark,
-    service_ids: form.service_ids,
+    remark: form.remark, service_ids: form.service_ids,
+  }
+  if (form.credential_type === 'private_key') {
+    // 私钥模式：只提交私钥；切到私钥后密码字段留空
+    if (form.ssh_private_key) {
+      payload.ssh_private_key = form.ssh_private_key
+    }
+  } else {
+    // 密码模式：提交密码；若从私钥切回密码且输入了新密码则覆盖
+    if (form.ssh_password) {
+      payload.ssh_password = form.ssh_password
+    }
   }
   if (form.id) {
     await serverApi.update(form.id, payload)
