@@ -59,14 +59,14 @@
       </el-radio-group>
 
       <!-- 手动录入 -->
-      <el-form v-if="entryMode === 'manual'" :model="form" label-width="100px">
-        <el-form-item label="名称" required>
-          <el-input v-model="form.name" />
+      <el-form v-if="entryMode === 'manual'" ref="formRef" :model="form" :rules="formRules" label-width="100px">
+        <el-form-item label="名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入服务器名称" />
         </el-form-item>
-        <el-form-item label="IP" required>
-          <el-input v-model="form.ip" />
+        <el-form-item label="IP" prop="ip">
+          <el-input v-model="form.ip" placeholder="请输入 IP 地址" />
         </el-form-item>
-        <el-form-item label="云厂商">
+        <el-form-item label="云厂商" prop="cloud_provider">
           <el-select v-model="form.cloud_provider">
             <el-option label="手动" value="manual" />
             <el-option label="阿里云" value="aliyun" />
@@ -77,13 +77,13 @@
         <el-form-item label="地域">
           <el-input v-model="form.region" />
         </el-form-item>
-        <el-form-item label="SSH端口">
+        <el-form-item label="SSH端口" prop="ssh_port">
           <el-input-number v-model="form.ssh_port" :min="1" :max="65535" />
         </el-form-item>
-        <el-form-item label="SSH用户">
+        <el-form-item label="SSH用户" prop="ssh_username">
           <el-input v-model="form.ssh_username" />
         </el-form-item>
-        <el-form-item label="SSH密码">
+        <el-form-item label="SSH密码" prop="ssh_password">
           <el-input v-model="form.ssh_password" type="password" show-password placeholder="留空则不修改" />
         </el-form-item>
         <el-form-item label="关联服务">
@@ -160,6 +160,25 @@ const form = reactive<any>({
   ssh_port: 22, ssh_username: 'root', ssh_password: '',
   service_ids: [], remark: '',
 })
+
+const formRef = ref()
+const formRules = {
+  name: [{ required: true, message: '请输入服务器名称', trigger: 'blur' }],
+  ip: [
+    { required: true, message: '请输入 IP 地址', trigger: 'blur' },
+    {
+      pattern: /^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/,
+      message: 'IP 格式不正确',
+      trigger: 'blur',
+    },
+  ],
+  cloud_provider: [{ required: true, message: '请选择云厂商', trigger: 'change' }],
+  ssh_port: [
+    { required: true, message: '请输入 SSH 端口', trigger: 'change' },
+    { type: 'number', min: 1, max: 65535, message: '端口范围 1-65535', trigger: 'change' },
+  ],
+  ssh_username: [{ required: true, message: '请输入 SSH 用户', trigger: 'blur' }],
+}
 async function load() {
   loading.value = true
   try {
@@ -198,6 +217,11 @@ function openDialog(row?: any) {
 }
 
 async function save() {
+  try {
+    await formRef.value.validate()
+  } catch {
+    return // 验证未通过，阻止提交
+  }
   const payload = {
     name: form.name, ip: form.ip, cloud_provider: form.cloud_provider,
     region: form.region, ssh_port: form.ssh_port, ssh_username: form.ssh_username,

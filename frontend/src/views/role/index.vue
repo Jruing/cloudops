@@ -35,12 +35,12 @@
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑角色' : '新建角色'" width="420px">
-      <el-form :model="form" label-width="90px">
-        <el-form-item label="名称" required>
-          <el-input v-model="form.name" />
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
+        <el-form-item label="名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入角色名称" />
         </el-form-item>
-        <el-form-item label="编码" required>
-          <el-input v-model="form.code" :disabled="!!form.id" />
+        <el-form-item label="编码" prop="code">
+          <el-input v-model="form.code" :disabled="!!form.id" placeholder="小写字母/数字/_/-" />
         </el-form-item>
         <el-form-item label="描述">
           <el-input v-model="form.description" />
@@ -101,9 +101,16 @@ const resourceTarget = ref<any>(null)
 const checkedPerms = ref<number[]>([])
 const resourceType = ref('server')
 const checkedResources = ref<number[]>([])
-
 const form = reactive<any>({ id: 0, name: '', code: '', description: '' })
 
+const formRef = ref()
+const formRules = {
+  name: [{ required: true, message: '请输入角色名称', trigger: 'blur' }],
+  code: [
+    { required: true, message: '请输入角色编码', trigger: 'blur' },
+    { pattern: /^[a-z0-9_-]+$/, message: '仅支持小写字母/数字/_/-', trigger: 'blur' },
+  ],
+}
 const permGroups = computed(() => {
   const groups: Record<string, any[]> = { 其他: [] }
   for (const p of allPerms.value) {
@@ -139,6 +146,11 @@ function openDialog(row?: any) {
 }
 
 async function save() {
+  try {
+    await formRef.value.validate()
+  } catch {
+    return // 验证未通过，阻止提交
+  }
   if (form.id) {
     await roleApi.update(form.id, { name: form.name, description: form.description })
   } else {

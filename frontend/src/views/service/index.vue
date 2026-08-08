@@ -31,14 +31,14 @@
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑服务' : '新建服务'" width="480px">
-      <el-form :model="form" label-width="90px">
-        <el-form-item label="名称" required>
-          <el-input v-model="form.name" />
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
+        <el-form-item label="名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入服务名称" />
         </el-form-item>
-        <el-form-item label="编码" required>
-          <el-input v-model="form.code" :disabled="!!form.id" />
+        <el-form-item label="编码" prop="code">
+          <el-input v-model="form.code" :disabled="!!form.id" placeholder="如 order-service" />
         </el-form-item>
-        <el-form-item label="端口">
+        <el-form-item label="端口" prop="port">
           <el-input-number v-model="form.port" :min="0" :max="65535" />
         </el-form-item>
         <el-form-item label="描述">
@@ -75,9 +75,19 @@ const dialogVisible = ref(false)
 const bindVisible = ref(false)
 const bindTarget = ref<any>(null)
 const bindServerIds = ref<number[]>([])
-
 const form = reactive<any>({ id: 0, name: '', code: '', description: '', port: 0 })
 
+const formRef = ref()
+const formRules = {
+  name: [{ required: true, message: '请输入服务名称', trigger: 'blur' }],
+  code: [
+    { required: true, message: '请输入服务编码', trigger: 'blur' },
+    { pattern: /^[a-zA-Z0-9_-]+$/, message: '编码仅支持字母/数字/下划线/连字符', trigger: 'blur' },
+  ],
+  port: [
+    { type: 'number', min: 0, max: 65535, message: '端口范围 0-65535', trigger: 'change' },
+  ],
+}
 async function load() {
   loading.value = true
   try {
@@ -97,6 +107,11 @@ function openDialog(row?: any) {
 }
 
 async function save() {
+  try {
+    await formRef.value.validate()
+  } catch {
+    return // 验证未通过，阻止提交
+  }
   if (form.id) {
     await serviceApi.update(form.id, { name: form.name, description: form.description, port: form.port })
   } else {

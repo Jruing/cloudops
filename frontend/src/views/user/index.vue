@@ -32,18 +32,18 @@
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑用户' : '新建用户'" width="480px">
-      <el-form :model="form" label-width="90px">
-        <el-form-item label="用户名" required>
-          <el-input v-model="form.username" :disabled="!!form.id" />
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="form.username" :disabled="!!form.id" placeholder="字母/数字/._-" />
         </el-form-item>
-        <el-form-item label="密码" :required="!form.id">
+        <el-form-item label="密码" prop="password" :required="!form.id">
           <el-input v-model="form.password" type="password" show-password :placeholder="form.id ? '留空则不修改' : ''" />
         </el-form-item>
         <el-form-item label="显示名">
           <el-input v-model="form.display_name" />
         </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="form.email" />
+        <el-form-item label="邮箱" prop="email">
+          <el-input v-model="form.email" placeholder="可选" />
         </el-form-item>
         <el-form-item label="角色">
           <el-select v-model="form.role_ids" multiple style="width: 100%">
@@ -76,6 +76,34 @@ const form = reactive<any>({
   id: 0, username: '', password: '', display_name: '', email: '', role_ids: [], is_active: true,
 })
 
+const formRef = ref()
+const formRules = {
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { pattern: /^[a-zA-Z0-9_.-]+$/, message: '仅支持字母/数字/._-', trigger: 'blur' },
+  ],
+  password: [
+    {
+      validator: (_rule: unknown, value: string, callback: (err?: Error) => void) => {
+        if (!form.id && !value) {
+          callback(new Error('请输入密码'))
+        } else if (value && value.length < 6) {
+          callback(new Error('密码至少 6 位'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+  email: [
+    {
+      type: 'email',
+      message: '邮箱格式不正确',
+      trigger: 'blur',
+    },
+  ],
+}
 async function load() {
   loading.value = true
   try {
@@ -97,6 +125,11 @@ function openDialog(row?: any) {
 }
 
 async function save() {
+  try {
+    await formRef.value.validate()
+  } catch {
+    return // 验证未通过，阻止提交
+  }
   const payload: any = {
     username: form.username,
     display_name: form.display_name,
