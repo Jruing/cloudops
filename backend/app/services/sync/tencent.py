@@ -13,9 +13,10 @@ class TencentProvider(CloudSyncProvider):
             client = self._make_client(access_key, secret_key, region)
             offset, limit = 0, 100
             while True:
-                resp = client.DescribeInstances(
-                    self._models().DescribeInstancesRequest(Offset=offset, Limit=limit)
-                )
+                req = self._models().DescribeInstancesRequest()
+                req.Offset = offset
+                req.Limit = limit
+                resp = client.DescribeInstances(req)
                 for inst in resp.InstanceSet or []:
                     results.append(self._normalize(inst, region))
                 if offset + limit >= (resp.TotalCount or 0):
