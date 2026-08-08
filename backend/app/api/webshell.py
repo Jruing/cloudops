@@ -158,8 +158,15 @@ def list_sessions(
     username: str = "",
     start_begin: str = "",
     start_end: str = "",
+    page: int = 1,
+    page_size: int = 20,
 ):
-    """审计会话列表，支持按 IP / 用户名 / 开始时间范围过滤。"""
+    """审计会话列表，支持按 IP / 用户名 / 开始时间范围过滤 + 分页。"""
+    if page < 1:
+        page = 1
+    if page_size < 1 or page_size > 200:
+        page_size = 20
+
     query = db.query(WebShellSession)
 
     # 按用户名过滤（先查出匹配用户 id）
@@ -167,7 +174,7 @@ def list_sessions(
         users = db.query(User).filter(User.username.like(f"%{username}%")).all()
         user_ids = [u.id for u in users]
         if not user_ids:
-            return ok([])
+            return ok({"total": 0, "items": []})
         query = query.filter(WebShellSession.user_id.in_(user_ids))
 
     # 按开始时间范围过滤（yyyy-mm-dd hh:mm:ss，转 datetime 比较）
@@ -186,15 +193,25 @@ def list_sessions(
         except ValueError:
             raise HTTPException(status_code=400, detail="开始时间格式应为 yyyy-mm-dd hh:mm:ss")
 
-    sessions = query.order_by(WebShellSession.id.desc()).limit(500).all()
+    sessions = query.order_by(WebShellSession.id.desc()).all()
+
+    # IP 过滤在 Python 层（server_ip 来自关联表）
+    if ip:
+        filtered = []
+        for s in sessions:
+            server = db.get(Server, s.server_id)
+            if server and ip in (server.ip or ""):
+                filtered.append(s)
+        sessions = filtered
+
+    total = len(sessions)
+    start = (page - 1) * page_size
+    page_sessions = sessions[start : start + page_size]
 
     result = []
-    for s in sessions:
+    for s in page_sessions:
         user = db.get(User, s.user_id)
         server = db.get(Server, s.server_id)
-        # IP 过滤（server 可能不存在）
-        if ip and (server is None or ip not in (server.ip or "")):
-            continue
         result.append(
             {
                 "id": s.id,
@@ -206,7 +223,7 @@ def list_sessions(
                 "status": s.status,
             }
         )
-    return ok(result)
+    return ok({"total": total, "items": result})
 
 
 @router.get("/sessions/{session_id}/commands")

@@ -42,6 +42,14 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="pager">
+        <el-pagination
+          background layout="total, prev, pager, next, sizes"
+          :total="total" :page-size="pageSize" :current-page="page"
+          :page-sizes="[10, 20, 50, 100]"
+          @current-change="onPageChange" @size-change="onSizeChange"
+        />
+      </div>
     </el-card>
 
     <el-dialog v-model="cmdVisible" :title="`命令日志 - 会话 #${cmdSession?.id}`" width="680px">
@@ -106,6 +114,11 @@ const replayBox = ref<HTMLElement | null>(null)
 // 查询条件
 const filters = ref<Record<string, string>>({ ip: '', username: '' })
 const timeRange = ref<[string, string] | null>(null)
+
+// 分页
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 // 回放状态
 const replayState = ref<'idle' | 'playing' | 'paused'>('idle')
 const replaySpeed = ref(1)
@@ -122,12 +135,18 @@ let fit: FitAddon | null = null
 async function load() {
   loading.value = true
   try {
-    const params: Record<string, string> = { ...filters.value }
+    const params: Record<string, unknown> = {
+      ...filters.value,
+      page: page.value,
+      page_size: pageSize.value,
+    }
     if (timeRange.value && timeRange.value.length === 2) {
       params.start_begin = timeRange.value[0]
       params.start_end = timeRange.value[1]
     }
-    sessions.value = await auditApi.sessions(params)
+    const data = await auditApi.sessions(params)
+    sessions.value = data.items || []
+    total.value = data.total || 0
   } finally {
     loading.value = false
   }
@@ -136,6 +155,18 @@ async function load() {
 function resetFilters() {
   filters.value = { ip: '', username: '' }
   timeRange.value = null
+  page.value = 1
+  load()
+}
+
+function onPageChange(p: number) {
+  page.value = p
+  load()
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size
+  page.value = 1
   load()
 }
 
@@ -274,6 +305,11 @@ onMounted(load)
 .filter-bar :deep(.el-form-item) {
   margin-bottom: 12px;
   margin-right: 12px;
+}
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 .replay-controls {
   display: flex;
