@@ -9,6 +9,7 @@ from app.models.asset import BusinessService, Server
 from app.models.user import User
 from app.schemas.asset import ServerCreate, ServerOut, ServerUpdate
 from app.schemas.base import ok
+from app.utils.time_utils import fmt_dt
 
 router = APIRouter(prefix="/api/servers", tags=["servers"])
 
@@ -29,7 +30,7 @@ def _server_out(s: Server) -> dict:
         os=s.os,
         status=s.status,
         remark=s.remark,
-        created_at=s.created_at.isoformat() if s.created_at else None,
+        created_at=fmt_dt(s.created_at),
         services=[{"id": sv.id, "name": sv.name, "code": sv.code} for sv in s.services],
     ).model_dump()
 

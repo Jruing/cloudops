@@ -7,6 +7,7 @@ from app.core.security import hash_password
 from app.db.session import get_db
 from app.models.user import Role, User
 from app.schemas.base import ok
+from app.utils.time_utils import fmt_dt
 from app.schemas.user import UserCreate, UserOut, UserUpdate
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -20,7 +21,7 @@ def _user_out(u: User) -> dict:
         email=u.email,
         is_active=u.is_active,
         must_change_password=u.must_change_password,
-        created_at=u.created_at.isoformat() if u.created_at else None,
+        created_at=fmt_dt(u.created_at),
         roles=[{"id": r.id, "name": r.name, "code": r.code} for r in u.roles],
     ).model_dump()
 

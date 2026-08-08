@@ -15,7 +15,7 @@ from app.schemas.asset import (
     SyncRequest,
 )
 from app.schemas.base import ok
-from app.utils.time_utils import utc8_now
+from app.utils.time_utils import fmt_dt, utc8_now
 
 router = APIRouter(prefix="/api/clouds", tags=["clouds"])
 
@@ -27,8 +27,8 @@ def _account_out(a: CloudAccount) -> dict:
         name=a.name,
         regions=a.regions,
         enabled=a.enabled,
-        last_sync_at=a.last_sync_at.isoformat() if a.last_sync_at else None,
-        created_at=a.created_at.isoformat() if a.created_at else None,
+        last_sync_at=fmt_dt(a.last_sync_at),
+        created_at=fmt_dt(a.created_at),
     ).model_dump()
 
 

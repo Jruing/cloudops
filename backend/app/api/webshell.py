@@ -11,7 +11,7 @@ from app.db.session import SessionLocal, get_db
 from app.models.asset import Server
 from app.models.user import User
 from app.models.webshell import CommandLog, SessionRecording, WebShellSession
-from app.utils.time_utils import utc8_now
+from app.utils.time_utils import fmt_dt, utc8_now
 from app.schemas.base import ok
 from app.services.ssh_proxy import (
     CommandAuditor,
@@ -166,8 +166,8 @@ def list_sessions(
                 "username": user.username if user else str(s.user_id),
                 "server_name": server.name if server else str(s.server_id),
                 "server_ip": server.ip if server else "",
-                "started_at": s.started_at.isoformat() if s.started_at else None,
-                "ended_at": s.ended_at.isoformat() if s.ended_at else None,
+                "started_at": fmt_dt(s.started_at),
+                "ended_at": fmt_dt(s.ended_at),
                 "status": s.status,
             }
         )
@@ -191,7 +191,7 @@ def session_commands(
             {
                 "id": l.id,
                 "command": l.command,
-                "executed_at": l.executed_at.isoformat() if l.executed_at else None,
+                "executed_at": fmt_dt(l.executed_at),
             }
             for l in logs
         ]
