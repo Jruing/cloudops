@@ -167,8 +167,15 @@ class RecordingWriter:
             db.close()
 
 
-def create_session_record(db, user: User, server: Server) -> WebShellSession:
-    sess = WebShellSession(user_id=user.id, server_id=server.id, status="active")
+def create_session_record(
+    db, user: User, server: Server, ssh_username: str = ""
+) -> WebShellSession:
+    sess = WebShellSession(
+        user_id=user.id,
+        server_id=server.id,
+        ssh_username=ssh_username or server.ssh_username,
+        status="active",
+    )
     db.add(sess)
     db.commit()
     db.refresh(sess)

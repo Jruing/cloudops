@@ -75,8 +75,16 @@ async def webshell_connect(
             await websocket.close()
             return
 
-        session_record = create_session_record(db, user, server)
-        auditor = CommandAuditor(session_record.id, SessionLocal)
+        # 确定实际 SSH 登录用户（指定凭据 → 该账号用户名；缺省 → 主账号）
+        ssh_username = server.ssh_username
+        if credential_id:
+            from app.models.asset import ServerCredential
+
+            cred = db.get(ServerCredential, credential_id)
+            if cred and cred.server_id == server.id:
+                ssh_username = cred.username
+
+        session_record = create_session_record(db, user, server, ssh_username)
         recorder = RecordingWriter(session_record.id, SessionLocal)
 
         # 创建交互式 shell 进程（伪终端）
@@ -221,6 +229,7 @@ def list_sessions(
             {
                 "id": s.id,
                 "username": user.username if user else str(s.user_id),
+                "ssh_username": s.ssh_username or "",
                 "server_name": server.name if server else str(s.server_id),
                 "server_ip": server.ip if server else "",
                 "started_at": fmt_dt(s.started_at),

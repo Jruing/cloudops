@@ -14,6 +14,7 @@ class WebShellSession(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     server_id: Mapped[int] = mapped_column(ForeignKey("servers.id"), index=True)
+    ssh_username: Mapped[str] = mapped_column(String(64), default="", server_default="", index=True)  # 实际 SSH 登录用户
     started_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="active")  # active | closed | failed

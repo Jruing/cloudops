@@ -22,7 +22,8 @@
       </el-form>
       <el-table :data="sessions" v-loading="loading" border stripe>
         <el-table-column prop="id" label="会话ID" width="90" />
-        <el-table-column prop="username" label="用户" width="120" />
+        <el-table-column prop="username" label="平台用户" width="110" />
+        <el-table-column prop="ssh_username" label="登录用户" width="110" />
         <el-table-column prop="server_name" label="服务器" min-width="140" />
         <el-table-column prop="server_ip" label="IP" width="140" />
         <el-table-column prop="started_at" label="开始时间" width="190" />
