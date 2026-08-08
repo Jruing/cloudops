@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+.dev_fernet.key
 venv/
 uv.lock.bak
 .pytest_cache/

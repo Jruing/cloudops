@@ -1,5 +1,6 @@
 """安全工具：密码哈希、JWT 签发/校验、凭据 Fernet 加解密。"""
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import bcrypt
 from cryptography.fernet import Fernet
@@ -43,12 +44,29 @@ def decode_access_token(token: str) -> str | None:
 # ── 凭据加解密（Fernet）──────────────────────────────────────────────
 
 
+_dev_key_file = Path(__file__).resolve().parent.parent.parent / ".dev_fernet.key"
+_dev_fernet: Fernet | None = None
+
+
 def _fernet() -> Fernet:
+    """返回 Fernet 实例。
+
+    - 生产：使用 settings.FERNET_KEY（base64），未配置会抛错，避免密钥漂移。
+    - 开发：FERNET_KEY 为空时从本地 .dev_fernet.key 文件加载/生成，保证
+      同一数据库在多次进程重启间可解密（每次生成新密钥会导致已存凭据无法解密）。
+    """
+    global _dev_fernet
     key = settings.FERNET_KEY
-    if not key:
-        # 开发模式：自动生成密钥（每次启动变化，仅用于无密钥的本地环境）
-        return Fernet(Fernet.generate_key())
-    return Fernet(key.encode())
+    if key:
+        return Fernet(key.encode())
+    if _dev_fernet is None:
+        if _dev_key_file.exists():
+            _dev_fernet = Fernet(_dev_key_file.read_text(encoding="utf-8").strip().encode())
+        else:
+            raw_key = Fernet.generate_key()
+            _dev_fernet = Fernet(raw_key)
+            _dev_key_file.write_text(raw_key.decode(), encoding="utf-8")
+    return _dev_fernet
 
 
 def encrypt_credential(plain: str) -> str:
