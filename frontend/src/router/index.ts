@@ -76,14 +76,13 @@ router.beforeEach(async (to) => {
   if (!auth.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  // 拉取用户信息（首次进入时）
-  if (!auth.user) {
-    try {
-      await auth.fetchMe()
-    } catch {
-      auth.logout()
-      return { path: '/login' }
-    }
+  // 每次导航都刷新用户与权限，保证与后端最新权限同步
+  // （否则 localStorage 缓存的旧权限会导致新增按钮权限不生效）
+  try {
+    await auth.fetchMe()
+  } catch {
+    auth.logout()
+    return { path: '/login' }
   }
   const perm = to.meta.permission as string | undefined
   if (perm && !auth.hasPermission(perm)) {
