@@ -14,6 +14,7 @@ from app.schemas.asset import (
     CloudAccountCreate,
     CloudAccountOut,
     CloudAccountUpdate,
+    SyncRequest,
 )
 from app.schemas.base import ok
 
@@ -99,13 +100,13 @@ def delete_account(
     return ok(message="已删除")
 
 
-@router.post("/{account_id}/sync")
-def sync_account(
+@router.post("/{account_id}/sync-preview")
+def preview_sync(
     account_id: int,
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("cloud:sync")),
 ):
-    """手动触发云厂商实例同步（upsert 到 servers，source=sync）。"""
+    """仅拉取云厂商实例列表（预览，不入库）。"""
     from app.services.sync.base import get_provider
 
     account = db.get(CloudAccount, account_id)
@@ -118,6 +119,58 @@ def sync_account(
         instances = provider.fetch_instances()
     except Exception as exc:  # noqa: BLE001 - 同步失败需反馈给用户
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"同步失败: {exc}") from exc
+
+    # 标记已在库中的实例（便于前端展示"已存在"）
+    existing_ids = {
+        s.instance_id
+        for s in db.query(Server).filter(
+            Server.cloud_provider == account.provider, Server.source == "sync"
+        ).all()
+    }
+    result = []
+    for inst in instances:
+        result.append(
+            {
+                "instance_id": inst["instance_id"],
+                "name": inst["name"],
+                "ip": inst["ip"],
+                "region": inst["region"],
+                "status": inst["status"],
+                "os": inst["os"],
+                "exists": inst["instance_id"] in existing_ids,
+            }
+        )
+    return ok(result)
+
+
+@router.post("/{account_id}/sync")
+def sync_account(
+    account_id: int,
+    body: SyncRequest | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("cloud:sync")),
+):
+    """手动触发云厂商实例同步（upsert 到 servers，source=sync）。
+
+    body.instance_ids 非空时仅同步指定实例；空或缺省 = 全量同步。
+    """
+    from app.services.sync.base import get_provider
+
+    account = db.get(CloudAccount, account_id)
+    if account is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="云账号不存在")
+    if not account.enabled:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="云账号已禁用")
+    try:
+        provider = get_provider(account)
+        instances = provider.fetch_instances()
+    except Exception as exc:  # noqa: BLE001 - 同步失败需反馈给用户
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"同步失败: {exc}") from exc
+
+    instance_ids = (body.instance_ids if body else []) or []
+    if instance_ids:
+        wanted = set(instance_ids)
+        instances = [inst for inst in instances if inst["instance_id"] in wanted]
 
     created, updated = 0, 0
     for inst in instances:

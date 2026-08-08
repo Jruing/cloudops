@@ -52,8 +52,14 @@
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑服务器' : '录入服务器'" width="560px">
-      <el-form :model="form" label-width="100px">
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑服务器' : '录入服务器'" width="680px">
+      <el-radio-group v-model="entryMode" class="entry-mode" :disabled="!!form.id">
+        <el-radio-button value="manual">手动录入</el-radio-button>
+        <el-radio-button value="cloud">云厂商同步</el-radio-button>
+      </el-radio-group>
+
+      <!-- 手动录入 -->
+      <el-form v-if="entryMode === 'manual'" :model="form" label-width="100px">
         <el-form-item label="名称" required>
           <el-input v-model="form.name" />
         </el-form-item>
@@ -89,9 +95,43 @@
           <el-input v-model="form.remark" type="textarea" />
         </el-form-item>
       </el-form>
+
+      <!-- 云厂商同步 -->
+      <div v-else class="sync-panel">
+        <el-alert v-if="cloudAccounts.length === 0" type="info" :closable="false"
+          title="尚未配置云账号，请先到「云账号」页面添加。" show-icon style="margin-bottom: 12px" />
+        <template v-else>
+          <div class="sync-row">
+            <el-select v-model="selectedCloudId" placeholder="选择云账号" style="width: 240px">
+              <el-option v-for="a in cloudAccounts" :key="a.id"
+                :label="`${providerName(a.provider)} - ${a.name}`" :value="a.id" />
+            </el-select>
+            <el-button type="primary" :loading="previewLoading" @click="fetchPreview">拉取实例</el-button>
+          </div>
+          <el-table :data="previewInstances" v-loading="previewLoading" border stripe size="small"
+            max-height="320" style="margin-top: 12px" @selection-change="onSelectChange">
+            <el-table-column type="selection" width="45" :selectable="(row: any) => !row.exists" />
+            <el-table-column prop="instance_id" label="实例ID" min-width="150" />
+            <el-table-column prop="name" label="名称" min-width="120" />
+            <el-table-column prop="ip" label="IP" width="130" />
+            <el-table-column prop="region" label="地域" width="110" />
+            <el-table-column prop="status" label="状态" width="90" />
+            <el-table-column label="已在库" width="80">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.exists ? 'info' : 'success'">{{ row.exists ? '是' : '否' }}</el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div v-if="previewInstances.length === 0 && !previewLoading" class="empty-hint">
+            选择云账号后点击「拉取实例」查看可同步的服务器。
+          </div>
+        </template>
+      </div>
+
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button v-if="entryMode === 'manual'" type="primary" @click="save">保存</el-button>
+        <el-button v-else type="primary" :loading="syncLoading" @click="confirmSync">确认同步</el-button>
       </template>
     </el-dialog>
   </div>
@@ -101,25 +141,35 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { serverApi, serviceApi } from '@/api'
-
+import { serverApi, serviceApi, cloudApi } from '@/api'
 const router = useRouter()
 const servers = ref<any[]>([])
 const services = ref<any[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
+const entryMode = ref('manual')
+const cloudAccounts = ref<any[]>([])
+const selectedCloudId = ref<number | null>(null)
+const previewInstances = ref<any[]>([])
+const previewLoading = ref(false)
+const syncLoading = ref(false)
+const selectedIds = ref<string[]>([])
 
 const form = reactive<any>({
   id: 0, name: '', ip: '', cloud_provider: 'manual', region: '',
   ssh_port: 22, ssh_username: 'root', ssh_password: '',
   service_ids: [], remark: '',
 })
-
 async function load() {
   loading.value = true
   try {
     servers.value = await serverApi.list()
     services.value = await serviceApi.list()
+    try {
+      cloudAccounts.value = await cloudApi.list()
+    } catch {
+      cloudAccounts.value = [] // 无 cloud:list 权限时静默
+    }
   } finally {
     loading.value = false
   }
@@ -140,6 +190,10 @@ function openDialog(row?: any) {
     ssh_password: '', service_ids: (row?.services || []).map((s: any) => s.id),
     remark: row?.remark || '',
   })
+  entryMode.value = 'manual'
+  selectedCloudId.value = null
+  previewInstances.value = []
+  selectedIds.value = []
   dialogVisible.value = true
 }
 
@@ -158,6 +212,43 @@ async function save() {
   ElMessage.success('保存成功')
   dialogVisible.value = false
   load()
+}
+async function fetchPreview() {
+  if (!selectedCloudId.value) {
+    ElMessage.warning('请先选择云账号')
+    return
+  }
+  previewLoading.value = true
+  try {
+    previewInstances.value = await cloudApi.syncPreview(selectedCloudId.value)
+    selectedIds.value = []
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+function onSelectChange(rows: any[]) {
+  selectedIds.value = rows.map((r) => r.instance_id)
+}
+
+async function confirmSync() {
+  if (!selectedCloudId.value) {
+    ElMessage.warning('请先选择云账号')
+    return
+  }
+  if (selectedIds.value.length === 0) {
+    ElMessage.warning('请勾选要同步的实例')
+    return
+  }
+  syncLoading.value = true
+  try {
+    const result = await cloudApi.sync(selectedCloudId.value, selectedIds.value)
+    ElMessage.success(`同步完成：新增 ${result.created}，更新 ${result.updated}`)
+    dialogVisible.value = false
+    load()
+  } finally {
+    syncLoading.value = false
+  }
 }
 
 async function remove(row: any) {
@@ -189,5 +280,18 @@ onMounted(load)
   margin-left: 0;
   padding-left: 8px;
   padding-right: 8px;
+}
+.entry-mode {
+  margin-bottom: 16px;
+}
+.sync-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.empty-hint {
+  margin-top: 12px;
+  color: #999;
+  text-align: center;
 }
 </style>

@@ -82,14 +82,16 @@ class CloudAccountCreate(BaseModel):
     access_key: str = Field(min_length=1, max_length=512)
     secret_key: str = Field(min_length=1, max_length=512)
     regions: str = Field(default="", max_length=512)
-
-
 class CloudAccountUpdate(BaseModel):
     name: str | None = None
     access_key: str | None = None
     secret_key: str | None = None
     regions: str | None = None
     enabled: bool | None = None
+
+
+class SyncRequest(BaseModel):
+    instance_ids: list[str] = []  # 空 = 全量同步
 
 
 class CloudAccountOut(BaseModel):

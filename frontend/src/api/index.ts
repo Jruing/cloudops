@@ -49,9 +49,10 @@ export const cloudApi = {
   create: (data: unknown) => http.post('/clouds', data),
   update: (id: number, data: unknown) => http.put(`/clouds/${id}`, data),
   remove: (id: number) => http.delete(`/clouds/${id}`),
-  sync: (id: number) => http.post(`/clouds/${id}/sync`),
+  sync: (id: number, instanceIds?: string[]) =>
+    http.post(`/clouds/${id}/sync`, { instance_ids: instanceIds || [] }),
+  syncPreview: (id: number) => http.post(`/clouds/${id}/sync-preview`),
 }
-
 export const auditApi = {
   sessions: () => http.get('/webshell/sessions'),
   commands: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/commands`),
