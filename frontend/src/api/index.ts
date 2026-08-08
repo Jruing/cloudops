@@ -36,7 +36,7 @@ export const serverApi = {
 }
 
 export const serviceApi = {
-  list: () => http.get('/services'),
+  list: (params?: Record<string, unknown>) => http.get('/services', { params }),
   create: (data: unknown) => http.post('/services', data),
   update: (id: number, data: unknown) => http.put(`/services/${id}`, data),
   remove: (id: number) => http.delete(`/services/${id}`),

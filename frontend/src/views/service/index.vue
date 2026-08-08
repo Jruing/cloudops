@@ -1,6 +1,21 @@
 <template>
   <div>
     <el-card>
+      <el-form inline class="filter-bar">
+        <el-form-item label="名称">
+          <el-input v-model="filters.name" placeholder="按名称过滤" clearable style="width: 160px" @keyup.enter="load" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="filters.status" placeholder="全部" clearable style="width: 120px">
+            <el-option label="启用" value="active" />
+            <el-option label="停用" value="inactive" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" @click="load">查询</el-button>
+          <el-button @click="resetFilters">重置</el-button>
+        </el-form-item>
+      </el-form>
       <div class="toolbar">
         <el-button type="primary" v-permission="'service:create'" @click="openDialog()">新建服务</el-button>
         <el-button @click="load">刷新</el-button>
@@ -28,6 +43,14 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="pager">
+        <el-pagination
+          background layout="total, prev, pager, next, sizes"
+          :total="total" :page-size="pageSize" :current-page="page"
+          :page-sizes="[10, 20, 50, 100]"
+          @current-change="onPageChange" @size-change="onSizeChange"
+        />
+      </div>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="form.id ? '编辑服务' : '新建服务'" width="480px">
@@ -75,6 +98,12 @@ const dialogVisible = ref(false)
 const bindVisible = ref(false)
 const bindTarget = ref<any>(null)
 const bindServerIds = ref<number[]>([])
+
+// 查询条件 + 分页
+const filters = ref<Record<string, string>>({ name: '', status: '' })
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
 const form = reactive<any>({ id: 0, name: '', code: '', description: '', port: 0 })
 
 const formRef = ref()
@@ -91,11 +120,35 @@ const formRules = {
 async function load() {
   loading.value = true
   try {
-    services.value = await serviceApi.list()
+    const params: Record<string, unknown> = {
+      ...filters.value,
+      page: page.value,
+      page_size: pageSize.value,
+    }
+    const data = await serviceApi.list(params)
+    services.value = data.items || []
+    total.value = data.total || 0
     allServers.value = await serverApi.list()
   } finally {
     loading.value = false
   }
+}
+
+function resetFilters() {
+  filters.value = { name: '', status: '' }
+  page.value = 1
+  load()
+}
+
+function onPageChange(p: number) {
+  page.value = p
+  load()
+}
+
+function onSizeChange(size: number) {
+  pageSize.value = size
+  page.value = 1
+  load()
 }
 
 function openDialog(row?: any) {
@@ -148,6 +201,15 @@ onMounted(load)
 <style scoped>
 .toolbar {
   margin-bottom: 12px;
+}
+.filter-bar :deep(.el-form-item) {
+  margin-bottom: 12px;
+  margin-right: 12px;
+}
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 .op-cell {
   display: flex;

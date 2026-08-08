@@ -30,14 +30,38 @@ def _service_out(s: BusinessService) -> dict:
 def list_services(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    name: str = "",
+    status: str = "",
+    page: int = 0,
+    page_size: int = 20,
 ):
-    """返回当前用户有权限的业务服务列表（管理员返回全部）。"""
-    services = db.query(BusinessService).order_by(BusinessService.id).all()
+    """业务服务列表。
+
+    - 带 page 参数：返回 {total, items} 分页结构（支持 name/status 过滤）
+    - 不带 page：返回全量数组（兼容服务器录入对话框的关联服务下拉）
+    """
+    query = db.query(BusinessService)
+    if name:
+        query = query.filter(BusinessService.name.like(f"%{name}%"))
+    if status:
+        query = query.filter(BusinessService.status == status)
+
+    services = query.order_by(BusinessService.id).all()
+
+    # 权限过滤：管理员全部，普通用户只看绑定的
     if any(r.code == "admin" for r in user.roles):
         result = services
     else:
         result = [s for s in services if has_resource(user, "business_service", s.id)]
-    return ok([_service_out(s) for s in result])
+
+    # 兼容模式：不带 page 返回全量数组
+    if not page:
+        return ok([_service_out(s) for s in result])
+
+    total = len(result)
+    start = (page - 1) * page_size
+    items = [_service_out(s) for s in result[start : start + page_size]]
+    return ok({"total": total, "items": items})
 
 
 @router.post("")
