@@ -1,0 +1,59 @@
+import http from './http'
+
+export const authApi = {
+  login: (data: { username: string; password: string }) =>
+    http.post('/auth/login', data),
+  me: () => http.get('/auth/me'),
+  changePassword: (data: { old_password: string; new_password: string }) =>
+    http.put('/auth/password', data),
+}
+
+export const userApi = {
+  list: () => http.get('/users'),
+  create: (data: unknown) => http.post('/users', data),
+  update: (id: number, data: unknown) => http.put(`/users/${id}`, data),
+  remove: (id: number) => http.delete(`/users/${id}`),
+}
+
+export const roleApi = {
+  list: () => http.get('/roles'),
+  create: (data: unknown) => http.post('/roles', data),
+  update: (id: number, data: unknown) => http.put(`/roles/${id}`, data),
+  remove: (id: number) => http.delete(`/roles/${id}`),
+  bindPermissions: (id: number, permission_ids: number[]) =>
+    http.put(`/roles/${id}/permissions`, { permission_ids }),
+  bindResources: (id: number, resource_type: string, resource_ids: number[]) =>
+    http.put(`/roles/${id}/resources`, { resource_type, resource_ids }),
+  permissions: () => http.get('/roles/permissions'),
+}
+
+export const serverApi = {
+  list: () => http.get('/servers'),
+  get: (id: number) => http.get(`/servers/${id}`),
+  create: (data: unknown) => http.post('/servers', data),
+  update: (id: number, data: unknown) => http.put(`/servers/${id}`, data),
+  remove: (id: number) => http.delete(`/servers/${id}`),
+}
+
+export const serviceApi = {
+  list: () => http.get('/services'),
+  create: (data: unknown) => http.post('/services', data),
+  update: (id: number, data: unknown) => http.put(`/services/${id}`, data),
+  remove: (id: number) => http.delete(`/services/${id}`),
+  bindServers: (id: number, server_ids: number[]) =>
+    http.put(`/services/${id}/servers`, server_ids),
+}
+
+export const cloudApi = {
+  list: () => http.get('/clouds'),
+  create: (data: unknown) => http.post('/clouds', data),
+  update: (id: number, data: unknown) => http.put(`/clouds/${id}`, data),
+  remove: (id: number) => http.delete(`/clouds/${id}`),
+  sync: (id: number) => http.post(`/clouds/${id}/sync`),
+}
+
+export const auditApi = {
+  sessions: () => http.get('/webshell/sessions'),
+  commands: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/commands`),
+  recording: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/recording`),
+}

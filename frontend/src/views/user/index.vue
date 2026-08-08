@@ -1,0 +1,133 @@
+<template>
+  <div>
+    <el-card>
+      <div class="toolbar">
+        <el-button type="primary" v-permission="'user:create'" @click="openDialog()">新建用户</el-button>
+        <el-button @click="load">刷新</el-button>
+      </div>
+      <el-table :data="users" v-loading="loading" border stripe>
+        <el-table-column prop="id" label="ID" width="60" />
+        <el-table-column prop="username" label="用户名" min-width="120" />
+        <el-table-column prop="display_name" label="显示名" min-width="120" />
+        <el-table-column prop="email" label="邮箱" min-width="160" />
+        <el-table-column label="角色" min-width="160">
+          <template #default="{ row }">
+            <el-tag v-for="r in row.roles" :key="r.id" size="small" style="margin-right: 4px">{{ r.name }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="is_active" label="状态" width="80">
+          <template #default="{ row }">
+            <el-tag :type="row.is_active ? 'success' : 'danger'">{{ row.is_active ? '启用' : '禁用' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" v-permission="'user:update'" @click="openDialog(row)">编辑</el-button>
+            <el-button size="small" type="danger" v-permission="'user:delete'" @click="remove(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑用户' : '新建用户'" width="480px">
+      <el-form :model="form" label-width="90px">
+        <el-form-item label="用户名" required>
+          <el-input v-model="form.username" :disabled="!!form.id" />
+        </el-form-item>
+        <el-form-item label="密码" :required="!form.id">
+          <el-input v-model="form.password" type="password" show-password :placeholder="form.id ? '留空则不修改' : ''" />
+        </el-form-item>
+        <el-form-item label="显示名">
+          <el-input v-model="form.display_name" />
+        </el-form-item>
+        <el-form-item label="邮箱">
+          <el-input v-model="form.email" />
+        </el-form-item>
+        <el-form-item label="角色">
+          <el-select v-model="form.role_ids" multiple style="width: 100%">
+            <el-option v-for="r in roles" :key="r.id" :label="r.name" :value="r.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="启用" v-if="form.id">
+          <el-switch v-model="form.is_active" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { userApi, roleApi } from '@/api'
+
+const users = ref<any[]>([])
+const roles = ref<any[]>([])
+const loading = ref(false)
+const dialogVisible = ref(false)
+
+const form = reactive<any>({
+  id: 0, username: '', password: '', display_name: '', email: '', role_ids: [], is_active: true,
+})
+
+async function load() {
+  loading.value = true
+  try {
+    users.value = await userApi.list()
+    roles.value = await roleApi.list()
+  } finally {
+    loading.value = false
+  }
+}
+
+function openDialog(row?: any) {
+  Object.assign(form, {
+    id: row?.id || 0, username: row?.username || '', password: '',
+    display_name: row?.display_name || '', email: row?.email || '',
+    role_ids: (row?.roles || []).map((r: any) => r.id),
+    is_active: row?.is_active ?? true,
+  })
+  dialogVisible.value = true
+}
+
+async function save() {
+  const payload: any = {
+    username: form.username,
+    display_name: form.display_name,
+    email: form.email,
+    role_ids: form.role_ids,
+  }
+  if (form.password) {
+    payload.password = form.password
+  }
+  if (form.id) {
+    payload.is_active = form.is_active
+    await userApi.update(form.id, payload)
+  } else {
+    payload.password = form.password || '123456'
+    await userApi.create(payload)
+  }
+  ElMessage.success('保存成功')
+  dialogVisible.value = false
+  load()
+}
+
+async function remove(row: any) {
+  await ElMessageBox.confirm(`确定删除用户「${row.username}」？`, '提示', { type: 'warning' })
+  await userApi.remove(row.id)
+  ElMessage.success('已删除')
+  load()
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.toolbar {
+  margin-bottom: 12px;
+}
+</style>
