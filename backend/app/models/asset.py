@@ -8,11 +8,11 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
+from app.utils.time_utils import utc8_now
 
 
 class Server(Base):
@@ -32,8 +32,8 @@ class Server(Base):
     os: Mapped[str] = mapped_column(String(64), default="")
     status: Mapped[str] = mapped_column(String(32), default="unknown")  # running|stopped|unknown
     remark: Mapped[str] = mapped_column(String(512), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now, onupdate=utc8_now)
 
     services: Mapped[list["BusinessService"]] = relationship(
         secondary="server_services", back_populates="servers", lazy="selectin"
@@ -49,7 +49,7 @@ class BusinessService(Base):
     description: Mapped[str] = mapped_column(String(512), default="")
     port: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(32), default="active")
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
 
     servers: Mapped[list["Server"]] = relationship(
         secondary="server_services", back_populates="services", lazy="selectin"

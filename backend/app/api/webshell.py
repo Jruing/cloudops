@@ -1,7 +1,6 @@
 """WebShell API：WebSocket 终端连接、审计查询（会话/命令/回放）。"""
 import asyncio
 import json
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
@@ -12,6 +11,7 @@ from app.db.session import SessionLocal, get_db
 from app.models.asset import Server
 from app.models.user import User
 from app.models.webshell import CommandLog, SessionRecording, WebShellSession
+from app.utils.time_utils import utc8_now
 from app.schemas.base import ok
 from app.services.ssh_proxy import (
     CommandAuditor,
@@ -131,7 +131,7 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
             if ssh_conn:
                 ssh_conn.close()
             if session_record:
-                session_record.ended_at = datetime.utcnow()
+                session_record.ended_at = utc8_now()
                 session_record.status = "closed"
                 db.commit()
             if auditor:

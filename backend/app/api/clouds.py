@@ -1,6 +1,4 @@
 """云账号管理 API：CRUD、密钥加密入库、手动触发同步。"""
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -17,6 +15,7 @@ from app.schemas.asset import (
     SyncRequest,
 )
 from app.schemas.base import ok
+from app.utils.time_utils import utc8_now
 
 router = APIRouter(prefix="/api/clouds", tags=["clouds"])
 
@@ -203,6 +202,6 @@ def sync_account(
             server.os = inst["os"]
             updated += 1
 
-    account.last_sync_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    account.last_sync_at = utc8_now()
     db.commit()
     return ok({"created": created, "updated": updated, "total": len(instances)})
