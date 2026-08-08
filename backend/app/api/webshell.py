@@ -45,6 +45,7 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
     user: User | None = None
     server: Server | None = None
     ssh_conn = None
+    ssh_proc = None
     session_record = None
     auditor: CommandAuditor | None = None
     recorder: RecordingWriter | None = None
@@ -73,9 +74,9 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
         auditor = CommandAuditor(session_record.id, SessionLocal)
         recorder = RecordingWriter(session_record.id, SessionLocal)
 
-        # 创建 SSH 会话（伪终端）
-        ssh_session = await ssh_conn.create_session(
-            term_type="xterm-256color", cols=120, rows=30
+        # 创建交互式 shell 进程（伪终端）
+        ssh_proc = await ssh_conn.create_process(
+            term_type="xterm-256color", term_size=(120, 30)
         )
 
         async def ws_to_ssh() -> None:
@@ -87,13 +88,13 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
                 except json.JSONDecodeError:
                     data = {"type": "input", "data": msg}
                 if data.get("type") == "resize":
-                    await ssh_session.set_terminal_size(
-                        cols=int(data.get("cols", 120)), rows=int(data.get("rows", 30))
+                    ssh_proc.change_terminal_size(
+                        int(data.get("cols", 120)), int(data.get("rows", 30))
                     )
                 elif data.get("type") == "input":
                     text = data.get("data", "")
-                    ssh_session.stdin.write(text)
-                    await ssh_session.stdin.drain()
+                    ssh_proc.stdin.write(text)
+                    await ssh_proc.stdin.drain()
                     if auditor:
                         auditor.feed(text)
                     if recorder:
@@ -104,7 +105,7 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
         async def pump_ssh_output() -> None:
             try:
                 while True:
-                    data = await ssh_session.stdout.read(8192)
+                    data = await ssh_proc.stdout.read(8192)
                     if not data:
                         break
                     text = data if isinstance(data, str) else data.decode("utf-8", "replace")
@@ -115,7 +116,6 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
                         recorder.feed(text)
             except Exception:  # noqa: BLE001
                 pass
-
         pump_task = asyncio.create_task(pump_ssh_output())
 
         try:
@@ -128,6 +128,8 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
         finally:
             for t in (pump_task, task_ws):
                 t.cancel()
+            if ssh_proc:
+                ssh_proc.close()
             if ssh_conn:
                 ssh_conn.close()
             if session_record:
