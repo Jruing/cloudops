@@ -246,13 +246,13 @@
 
     <!-- WebShell 账号选择 -->
     <el-dialog v-model="termSelectVisible" title="选择登录账号" width="420px">
-      <el-radio-group v-model="terminalCredId" style="display: flex; flex-direction: column; gap: 8px">
-        <el-radio v-for="c in terminalCreds" :key="c.id" :value="c.id">
-          {{ c.username }}
-          <el-tag size="small" :type="c.credential_type === 'private_key' ? 'warning' : 'info'" style="margin-left: 4px">
+      <el-radio-group v-model="terminalCredId" class="cred-select">
+        <el-radio v-for="c in terminalCreds" :key="c.id" :value="c.id" class="cred-item">
+          <span class="cred-name">{{ c.username }}</span>
+          <el-tag size="small" :type="c.credential_type === 'private_key' ? 'warning' : 'info'" class="cred-tag">
             {{ c.credential_type === 'private_key' ? '私钥' : '密码' }}
           </el-tag>
-          <el-tag v-if="c.is_default" size="small" type="primary" style="margin-left: 4px">默认</el-tag>
+          <el-tag v-if="c.is_default" size="small" type="primary" class="cred-tag">默认</el-tag>
         </el-radio>
       </el-radio-group>
       <template #footer>
@@ -639,5 +639,25 @@ onMounted(load)
   margin-top: 12px;
   color: #999;
   text-align: center;
+}
+.cred-select {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cred-item {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-right: 0;
+}
+.cred-name {
+  display: inline-block;
+  min-width: 90px;
+  text-align: left;
+  font-weight: 600;
+}
+.cred-tag {
+  margin-left: 6px;
 }
 </style>
