@@ -70,10 +70,11 @@
             <el-tag v-for="sv in row.services" :key="sv.id" size="small" style="margin-right: 4px">{{ sv.name }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <div class="op-cell">
               <el-button size="small" type="primary" v-permission="'webshell:connect'" @click="openTerminal(row)">WebShell</el-button>
+              <el-button size="small" v-permission="'server:update'" @click="openCredDialog(row)">账号</el-button>
               <el-button size="small" v-permission="'server:update'" @click="openDialog(row)">编辑</el-button>
               <el-button size="small" type="danger" v-permission="'server:delete'" @click="remove(row)">删除</el-button>
             </div>
@@ -181,6 +182,84 @@
         <el-button v-else type="primary" :loading="syncLoading" @click="confirmSync">确认同步</el-button>
       </template>
     </el-dialog>
+
+    <!-- SSH 账号管理 -->
+    <el-dialog v-model="credDialogVisible" :title="`SSH 账号 - ${credServer?.name || ''}`" width="560px">
+      <el-table :data="credList" size="small" border stripe>
+        <el-table-column prop="username" label="用户名" min-width="110" />
+        <el-table-column label="类型" width="80">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.credential_type === 'private_key' ? 'warning' : 'info'">
+              {{ row.credential_type === 'private_key' ? '私钥' : '密码' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="凭据" width="80">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.has_credential ? 'success' : 'danger'">
+              {{ row.has_credential ? '已配置' : '未配置' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="默认" width="70">
+          <template #default="{ row }">
+            <el-tag v-if="row.is_default" size="small" type="primary">默认</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="150">
+          <template #default="{ row }">
+            <el-button size="small" @click="editCred(row)">编辑</el-button>
+            <el-button size="small" type="danger" @click="removeCred(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div style="margin-top: 12px; text-align: right">
+        <el-button type="primary" @click="editCred(null)">添加账号</el-button>
+      </div>
+
+      <el-divider v-if="credFormVisible" />
+      <el-form v-if="credFormVisible" ref="credFormRef" :model="credForm" :rules="credFormRules" label-width="90px">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="credForm.username" placeholder="如 root / deploy" />
+        </el-form-item>
+        <el-form-item label="凭据类型">
+          <el-radio-group v-model="credForm.credential_type">
+            <el-radio-button value="password">密码</el-radio-button>
+            <el-radio-button value="private_key">私钥</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="credForm.credential_type === 'password'" label="密码" prop="password">
+          <el-input v-model="credForm.password" type="password" show-password :placeholder="credForm.id ? '留空则不修改' : ''" />
+        </el-form-item>
+        <el-form-item v-else label="私钥" prop="private_key">
+          <el-input v-model="credForm.private_key" type="textarea" :rows="4" :placeholder="credForm.id ? '留空则不修改' : ''" />
+        </el-form-item>
+        <el-form-item label="设为默认">
+          <el-switch v-model="credForm.is_default" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="credDialogVisible = false">关闭</el-button>
+        <el-button v-if="credFormVisible" type="primary" @click="saveCred">保存账号</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- WebShell 账号选择 -->
+    <el-dialog v-model="termSelectVisible" title="选择登录账号" width="420px">
+      <el-radio-group v-model="terminalCredId" style="display: flex; flex-direction: column; gap: 8px">
+        <el-radio v-for="c in terminalCreds" :key="c.id" :value="c.id">
+          {{ c.username }}
+          <el-tag size="small" :type="c.credential_type === 'private_key' ? 'warning' : 'info'" style="margin-left: 4px">
+            {{ c.credential_type === 'private_key' ? '私钥' : '密码' }}
+          </el-tag>
+          <el-tag v-if="c.is_default" size="small" type="primary" style="margin-left: 4px">默认</el-tag>
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="termSelectVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmTerminal">连接</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -201,6 +280,47 @@ const previewInstances = ref<any[]>([])
 const previewLoading = ref(false)
 const syncLoading = ref(false)
 const selectedIds = ref<string[]>([])
+
+// SSH 账号管理
+const credDialogVisible = ref(false)
+const credServer = ref<any>(null)
+const credList = ref<any[]>([])
+const credFormVisible = ref(false)
+const credFormRef = ref()
+const credForm = reactive<any>({ id: 0, username: '', credential_type: 'password', password: '', private_key: '', is_default: false })
+const credFormRules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [
+    {
+      validator: (_r: unknown, v: string, cb: (e?: Error) => void) => {
+        if (!credForm.id && credForm.credential_type === 'password' && !v) {
+          cb(new Error('请输入密码'))
+        } else {
+          cb()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+  private_key: [
+    {
+      validator: (_r: unknown, v: string, cb: (e?: Error) => void) => {
+        if (!credForm.id && credForm.credential_type === 'private_key' && !v) {
+          cb(new Error('请输入私钥'))
+        } else {
+          cb()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+}
+
+// WebShell 账号选择
+const termSelectVisible = ref(false)
+const terminalServer = ref<any>(null)
+const terminalCreds = ref<any[]>([])
+const terminalCredId = ref<number | null>(null)
 
 // 查询条件 + 分页
 const filters = ref<Record<string, string>>({ ip: '', cloud_provider: '', source: '', status: '' })
@@ -351,6 +471,62 @@ async function save() {
   dialogVisible.value = false
   load()
 }
+
+// ── SSH 账号管理 ───────────────────────────────────────────────────
+
+async function openCredDialog(row: any) {
+  credServer.value = row
+  credFormVisible.value = false
+  credDialogVisible.value = true
+  credList.value = await serverApi.credentials(row.id)
+}
+
+function editCred(row: any | null) {
+  if (row) {
+    Object.assign(credForm, {
+      id: row.id, username: row.username, credential_type: row.credential_type,
+      password: '', private_key: '', is_default: row.is_default,
+    })
+  } else {
+    Object.assign(credForm, {
+      id: 0, username: '', credential_type: 'password', password: '', private_key: '', is_default: false,
+    })
+  }
+  credFormVisible.value = true
+}
+
+async function saveCred() {
+  try {
+    await credFormRef.value.validate()
+  } catch {
+    return
+  }
+  const payload: Record<string, unknown> = {
+    username: credForm.username,
+    is_default: credForm.is_default,
+  }
+  if (credForm.credential_type === 'private_key') {
+    if (credForm.private_key) payload.private_key = credForm.private_key
+  } else if (credForm.password) {
+    payload.password = credForm.password
+  }
+  if (credForm.id) {
+    await serverApi.updateCredential(credServer.value.id, credForm.id, payload)
+  } else {
+    await serverApi.addCredential(credServer.value.id, payload)
+  }
+  ElMessage.success('账号已保存')
+  credFormVisible.value = false
+  credList.value = await serverApi.credentials(credServer.value.id)
+}
+
+async function removeCred(row: any) {
+  await ElMessageBox.confirm(`确定删除账号「${row.username}」？`, '提示', { type: 'warning' })
+  await serverApi.removeCredential(credServer.value.id, row.id)
+  ElMessage.success('已删除')
+  credList.value = await serverApi.credentials(credServer.value.id)
+}
+
 async function fetchPreview() {
   if (!selectedCloudId.value) {
     ElMessage.warning('请先选择云账号')
@@ -396,8 +572,31 @@ async function remove(row: any) {
   load()
 }
 
-function openTerminal(row: any) {
-  router.push(`/terminal/${row.id}`)
+async function openTerminal(row: any) {
+  // 获取该服务器的账号列表
+  let creds: any[] = []
+  try {
+    creds = await serverApi.credentials(row.id)
+  } catch {
+    creds = []
+  }
+  if (creds.length <= 1) {
+    // 无账号或单账号：直接连接（后端缺省用主账号/唯一账号）
+    const credId = creds.length === 1 ? creds[0].id : 0
+    router.push(`/terminal/${row.id}?credential_id=${credId}`)
+    return
+  }
+  // 多账号：弹选择器
+  terminalServer.value = row
+  terminalCreds.value = creds
+  terminalCredId.value = creds.find((c) => c.is_default)?.id ?? creds[0].id
+  termSelectVisible.value = true
+}
+
+function confirmTerminal() {
+  const credId = terminalCredId.value || 0
+  termSelectVisible.value = false
+  router.push(`/terminal/${terminalServer.value.id}?credential_id=${credId}`)
 }
 
 onMounted(load)

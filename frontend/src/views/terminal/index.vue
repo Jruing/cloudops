@@ -29,11 +29,11 @@ import { serverApi } from '@/api'
 
 const route = useRoute()
 const serverId = Number(route.params.serverId)
+const credentialId = Number(route.query.credential_id) || 0
 const server = ref<any>(null)
 const termBox = ref<HTMLElement | null>(null)
 const connected = ref(false)
 const statusText = ref('未连接')
-
 let term: Terminal | null = null
 let fit: FitAddon | null = null
 let ws: WebSocket | null = null
@@ -81,8 +81,7 @@ function initTerminal() {
 function connect() {
   const token = localStorage.getItem('token') || ''
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  ws = new WebSocket(`${proto}://${location.host}/api/webshell/connect?server_id=${serverId}&token=${encodeURIComponent(token)}`)
-
+  ws = new WebSocket(`${proto}://${location.host}/api/webshell/connect?server_id=${serverId}&token=${encodeURIComponent(token)}&credential_id=${credentialId}`)
   ws.onopen = () => {
     connected.value = true
     statusText.value = '已连接'

@@ -1,5 +1,5 @@
 """ORM 模型统一导出（供 Alembic autogenerate 与 init_db 使用）。"""
-from app.models.asset import BusinessService, Server, ServerServiceLink
+from app.models.asset import BusinessService, Server, ServerCredential, ServerServiceLink
 from app.models.cloud import CloudAccount
 from app.models.user import (
     Permission,
@@ -20,6 +20,7 @@ __all__ = [
     "RolePermission",
     "RoleResource",
     "Server",
+    "ServerCredential",
     "ServerServiceLink",
     "SessionRecording",
     "User",

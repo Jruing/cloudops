@@ -48,7 +48,30 @@ class ServerOut(BaseModel):
     remark: str
     created_at: str | None = None
     services: list[dict] = []
+    credentials: list[dict] = []
 
+
+class CredentialCreate(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str | None = Field(default=None, max_length=4096)
+    private_key: str | None = Field(default=None, max_length=32768)
+    is_default: bool = False
+
+
+class CredentialUpdate(BaseModel):
+    username: str | None = None
+    password: str | None = None
+    private_key: str | None = None
+    is_default: bool | None = None
+
+
+class CredentialOut(BaseModel):
+    id: int
+    username: str
+    credential_type: str
+    has_credential: bool
+    is_default: bool
+    created_at: str | None = None
 
 class ServiceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)

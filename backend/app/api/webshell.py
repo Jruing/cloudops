@@ -39,8 +39,9 @@ async def _auth_user(token: str | None, db: Session) -> User:
 
 
 @router.websocket("/connect")
-async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""):
-    """浏览器 WebSocket 终端：双向转发客户端 ⇄ SSH。"""
+async def webshell_connect(
+    websocket: WebSocket, server_id: int, token: str = "", credential_id: int = 0
+):
     db = SessionLocal()
     user: User | None = None
     server: Server | None = None
@@ -64,7 +65,11 @@ async def webshell_connect(websocket: WebSocket, server_id: int, token: str = ""
         await websocket.accept()
 
         try:
-            ssh_conn = await connect_server(server)
+            ssh_conn = await connect_server(
+                server,
+                credential_id=credential_id or None,
+                db=db,
+            )
         except Exception as exc:  # noqa: BLE001
             await websocket.send_json({"type": "error", "message": f"SSH 连接失败: {exc}"})
             await websocket.close()

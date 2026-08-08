@@ -33,6 +33,13 @@ export const serverApi = {
   create: (data: unknown) => http.post('/servers', data),
   update: (id: number, data: unknown) => http.put(`/servers/${id}`, data),
   remove: (id: number) => http.delete(`/servers/${id}`),
+  // SSH 账号凭据
+  credentials: (id: number) => http.get(`/servers/${id}/credentials`),
+  addCredential: (id: number, data: unknown) => http.post(`/servers/${id}/credentials`, data),
+  updateCredential: (id: number, credId: number, data: unknown) =>
+    http.put(`/servers/${id}/credentials/${credId}`, data),
+  removeCredential: (id: number, credId: number) =>
+    http.delete(`/servers/${id}/credentials/${credId}`),
 }
 
 export const serviceApi = {

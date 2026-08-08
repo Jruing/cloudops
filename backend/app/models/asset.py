@@ -2,6 +2,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -34,11 +35,28 @@ class Server(Base):
     remark: Mapped[str] = mapped_column(String(512), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now, onupdate=utc8_now)
-
     services: Mapped[list["BusinessService"]] = relationship(
         secondary="server_services", back_populates="servers", lazy="selectin"
     )
+    credentials: Mapped[list["ServerCredential"]] = relationship(
+        back_populates="server", cascade="all, delete-orphan", lazy="selectin"
+    )
 
+
+class ServerCredential(Base):
+    """服务器 SSH 账号凭据：一台服务器可配置多个账号（root/deploy/app）。"""
+
+    __tablename__ = "server_credentials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    username: Mapped[str] = mapped_column(String(64))
+    credential_encrypted: Mapped[str] = mapped_column(Text, default="")  # Fernet 加密
+    credential_type: Mapped[str] = mapped_column(String(16), default="password")  # password | private_key
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
+
+    server: Mapped["Server"] = relationship(back_populates="credentials")
 
 class BusinessService(Base):
     __tablename__ = "business_services"

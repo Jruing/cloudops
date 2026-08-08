@@ -33,24 +33,46 @@ async def release_slot() -> None:
         _active_sessions = max(0, _active_sessions - 1)
 
 
-async def connect_server(server: Server) -> asyncssh.SSHClientConnection:
-    """解密凭据并建立 SSH 连接。"""
-    if not server.ssh_credential_encrypted:
-        raise RuntimeError("该服务器未配置 SSH 凭据")
-    credential = decrypt_credential(server.ssh_credential_encrypted)
+async def connect_server(
+    server: Server, credential_id: int | None = None, db=None
+) -> asyncssh.SSHClientConnection:
+    """建立 SSH 连接。
+
+    - credential_id 提供时：使用该账号凭据（用户名/密码/私钥取自 server_credentials）
+    - 缺省：回退使用服务器主账号凭据（servers.ssh_username + ssh_credential_encrypted）
+    """
+    username = server.ssh_username
+    credential = None
+    credential_type = server.credential_type
+
+    if credential_id is not None and db is not None:
+        from app.models.asset import ServerCredential
+
+        cred = db.get(ServerCredential, credential_id)
+        if cred is None or cred.server_id != server.id:
+            raise RuntimeError("凭据不存在或不属于该服务器")
+        if not cred.credential_encrypted:
+            raise RuntimeError("该账号未配置凭据")
+        username = cred.username
+        credential = decrypt_credential(cred.credential_encrypted)
+        credential_type = cred.credential_type
+    else:
+        if not server.ssh_credential_encrypted:
+            raise RuntimeError("该服务器未配置 SSH 凭据")
+        credential = decrypt_credential(server.ssh_credential_encrypted)
+
     kwargs: dict = {
         "host": server.ip,
         "port": server.ssh_port,
-        "username": server.ssh_username,
+        "username": username,
         "known_hosts": None,  # MVP：跳过 host key 校验
         "connect_timeout": settings.SSH_CONNECT_TIMEOUT,
     }
-    if server.credential_type == "private_key":
+    if credential_type == "private_key":
         kwargs["client_keys"] = [credential]
     else:
         kwargs["password"] = credential
     return await asyncssh.connect(**kwargs)
-
 
 def _decode(data: bytes) -> str:
     try:
