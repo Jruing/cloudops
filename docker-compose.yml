@@ -1,0 +1,46 @@
+services:
+  backend:
+    build: ./backend
+    container_name: ops-backend
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-ops}:${MYSQL_PASSWORD:-ops123456}@mysql:3306/${MYSQL_DATABASE:-ops_platform}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      FERNET_KEY: ${FERNET_KEY:-}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+    # compose 默认网络可访问 mysql（服务名解析）与出站 SSH 到被管主机
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    container_name: ops-frontend
+    depends_on:
+      - backend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+
+  mysql:
+    image: mysql:8.0
+    container_name: ops-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ops_platform}
+      MYSQL_USER: ${MYSQL_USER:-ops}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ops123456}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
