@@ -33,6 +33,7 @@ Rules:
   - SQLite → `connect_args={"check_same_thread": False}`
   - MySQL → `pool_size=10, max_overflow=20, pool_pre_ping=True`
 - `connect_args` for SQLite is mandatory (FastAPI serves requests on multiple threads).
+- **⚠️ SQLite 外键级联坑**：SQLite 默认不执行 `ON DELETE CASCADE`（外键约束默认关闭），`ondelete="CASCADE"` 在 dev 库（SQLite）不生效。`session.py` 的 SQLite 分支必须开启外键：用 `event.listens_for(engine, "connect")` 对每个连接执行 `PRAGMA foreign_keys=ON`（项目实际做法），或用 `connect_args={"pragma": [("foreign_keys", "ON")]}`。否则级联清理只在 MySQL 生产库生效、dev 库产生孤儿数据。生产 MySQL 默认强制外键，无需此设置。
 
 ## Migrations (Alembic)
 
