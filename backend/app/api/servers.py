@@ -2,7 +2,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, has_resource, require_permission
+from app.core.deps import (
+    allowed_credential_ids,
+    get_current_user,
+    has_resource,
+    is_admin,
+    require_permission,
+)
 from app.core.security import encrypt_credential
 from app.db.session import get_db
 from app.models.asset import BusinessService, Server, ServerCredential
@@ -21,7 +27,12 @@ from app.utils.time_utils import fmt_dt
 router = APIRouter(prefix="/api/servers", tags=["servers"])
 
 
-def _server_out(s: Server) -> dict:
+def _server_out(s: Server, user: User | None = None, db: Session | None = None) -> dict:
+    """序列化服务器；非管理员时 credentials 按角色允许集合过滤。"""
+    creds = s.credentials
+    if user is not None and db is not None and not is_admin(user):
+        allowed = allowed_credential_ids(db, user, s.id)
+        creds = [c for c in creds if c.id in allowed]
     return ServerOut(
         id=s.id,
         name=s.name,
@@ -48,7 +59,7 @@ def _server_out(s: Server) -> dict:
                 "is_default": c.is_default,
                 "created_at": fmt_dt(c.created_at),
             }
-            for c in s.credentials
+            for c in creds
         ],
     ).model_dump()
 
@@ -92,18 +103,18 @@ def list_servers(
     servers = query.order_by(Server.id).all()
 
     # 权限过滤：管理员全部，普通用户只看绑定的
-    if any(r.code == "admin" for r in user.roles):
+    if is_admin(user):
         result = servers
     else:
         result = [s for s in servers if has_resource(user, "server", s.id)]
 
     # 兼容模式：不带 page 返回全量数组
     if not page:
-        return ok([_server_out(s) for s in result])
+        return ok([_server_out(s, user, db) for s in result])
 
     total = len(result)
     start = (page - 1) * page_size
-    items = [_server_out(s) for s in result[start : start + page_size]]
+    items = [_server_out(s, user, db) for s in result[start : start + page_size]]
     return ok({"total": total, "items": items})
 
 
@@ -118,14 +129,14 @@ def get_server(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="服务器不存在")
     if not has_resource(user, "server", server_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问该服务器")
-    return ok(_server_out(server))
+    return ok(_server_out(server, user, db))
 
 
 @router.post("")
 def create_server(
     body: ServerCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("server:create")),
+    user: User = Depends(require_permission("server:create")),
 ):
     server = Server(
         name=body.name,
@@ -145,7 +156,7 @@ def create_server(
     db.add(server)
     db.commit()
     db.refresh(server)
-    return ok(_server_out(server))
+    return ok(_server_out(server, user, db))
 
 
 @router.put("/{server_id}")
@@ -153,7 +164,7 @@ def update_server(
     server_id: int,
     body: ServerUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("server:update")),
+    user: User = Depends(require_permission("server:update")),
 ):
     server = db.get(Server, server_id)
     if server is None:
@@ -167,7 +178,7 @@ def update_server(
         server.services = db.query(BusinessService).filter(BusinessService.id.in_(body.service_ids)).all()
     db.commit()
     db.refresh(server)
-    return ok(_server_out(server))
+    return ok(_server_out(server, user, db))
 
 
 @router.delete("/{server_id}")
@@ -209,10 +220,15 @@ def _get_server_or_404(db: Session, server_id: int) -> Server:
 def list_credentials(
     server_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("server:list")),
+    user: User = Depends(require_permission("server:list")),
 ):
+    """服务器账号列表：管理员返回全部；普通用户只返回角色允许的账号。"""
     server = _get_server_or_404(db, server_id)
-    return ok([_cred_out(c) for c in server.credentials])
+    if not has_resource(user, "server", server_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问该服务器")
+    allowed = allowed_credential_ids(db, user, server_id)
+    creds = [c for c in server.credentials if c.id in allowed]
+    return ok([_cred_out(c) for c in creds])
 
 
 @router.post("/{server_id}/credentials")

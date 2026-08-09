@@ -4,6 +4,7 @@ from app.models.cloud import CloudAccount
 from app.models.user import (
     Permission,
     Role,
+    RoleCredentialBinding,
     RolePermission,
     RoleResource,
     User,
@@ -17,6 +18,7 @@ __all__ = [
     "CommandLog",
     "Permission",
     "Role",
+    "RoleCredentialBinding",
     "RolePermission",
     "RoleResource",
     "Server",

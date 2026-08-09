@@ -39,6 +39,7 @@ BUILTIN_PERMISSIONS: list[tuple[str, str, str]] = [
     ("role:delete", "删除角色", "button"),
     ("role:bind-permission", "绑定权限", "button"),
     ("role:bind-resource", "绑定资源", "button"),
+    ("role:bind-credential", "绑定账号权限", "button"),
     # 云账号
     ("cloud:list", "云账号列表", "api"),
     ("cloud:create", "创建云账号", "button"),

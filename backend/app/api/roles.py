@@ -1,12 +1,14 @@
-"""角色管理 API：CRUD、角色-权限绑定、角色-资源绑定。"""
+"""角色管理 API：CRUD、角色-权限绑定、角色-资源绑定、角色-账号绑定。"""
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import require_permission
 from app.db.session import get_db
-from app.models.user import Permission, Role, RoleResource, User
+from app.models.asset import Server, ServerCredential
+from app.models.user import Permission, Role, RoleCredentialBinding, RoleResource, User
 from app.schemas.base import ok
 from app.schemas.user import (
+    RoleBindCredentials,
     RoleBindPermissions,
     RoleBindResources,
     RoleCreate,
@@ -28,6 +30,10 @@ def _role_out(r: Role) -> dict:
         resources=[
             {"resource_type": res.resource_type, "resource_id": res.resource_id}
             for res in r.resources
+        ],
+        credential_bindings=[
+            {"server_id": b.server_id, "credential_id": b.credential_id}
+            for b in r.credential_bindings
         ],
     ).model_dump()
 
@@ -146,6 +152,51 @@ def bind_resources(
     ).delete()
     for rid in body.resource_ids:
         db.add(RoleResource(role_id=role_id, resource_type=body.resource_type, resource_id=rid))
+    db.commit()
+    db.refresh(role)
+    return ok(_role_out(role))
+
+
+@router.put("/{role_id}/credentials")
+def bind_credentials(
+    role_id: int,
+    body: RoleBindCredentials,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("role:bind-credential")),
+):
+    """重建式绑定角色在指定服务器上可用的 SSH 账号（ServerCredential）。
+
+    请求体：{"bindings": [{"server_id": 1, "credential_ids": [10, 11]}, ...]}
+    主账号（servers.ssh_username）恒可用，无需（也不能）在此绑定。
+    """
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="角色不存在")
+
+    new_bindings: list[RoleCredentialBinding] = []
+    seen: set[tuple[int, int]] = set()
+    for item in body.bindings:
+        server = db.get(Server, item.server_id)
+        if server is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"服务器不存在: {item.server_id}")
+        for cred_id in item.credential_ids:
+            cred = db.get(ServerCredential, cred_id)
+            if cred is None or cred.server_id != item.server_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"凭据不存在或不属于该服务器: {cred_id}",
+                )
+            key = (item.server_id, cred_id)
+            if key in seen:
+                continue  # 去重
+            seen.add(key)
+            new_bindings.append(
+                RoleCredentialBinding(role_id=role_id, server_id=item.server_id, credential_id=cred_id)
+            )
+
+    # 重建式：先删该角色全部账号绑定，再写入
+    db.query(RoleCredentialBinding).filter(RoleCredentialBinding.role_id == role_id).delete()
+    db.add_all(new_bindings)
     db.commit()
     db.refresh(role)
     return ok(_role_out(role))

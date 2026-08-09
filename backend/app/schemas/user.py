@@ -49,6 +49,15 @@ class RoleBindResources(BaseModel):
     resource_ids: list[int]
 
 
+class RoleCredentialBindingItem(BaseModel):
+    server_id: int
+    credential_ids: list[int]
+
+
+class RoleBindCredentials(BaseModel):
+    bindings: list[RoleCredentialBindingItem] = []
+
+
 class RoleOut(BaseModel):
     id: int
     name: str
@@ -57,3 +66,4 @@ class RoleOut(BaseModel):
     is_builtin: bool
     permissions: list[dict] = []
     resources: list[dict] = []
+    credential_bindings: list[dict] = []

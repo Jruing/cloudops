@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, has_resource, require_permission
+from app.core.deps import allowed_credential_ids, get_current_user, has_resource, require_permission
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal, get_db
 from app.models.asset import Server
@@ -58,6 +58,10 @@ async def webshell_connect(
         server = db.get(Server, server_id)
         if server is None:
             await websocket.close(code=4404, reason="服务器不存在")
+            return
+        # 账号维度校验：主账号（credential_id=0）恒可用；非 0 必须在角色允许集合内
+        if credential_id and credential_id not in allowed_credential_ids(db, user, server_id):
+            await websocket.close(code=4403, reason="无权使用该账号")
             return
         if not await acquire_slot():
             await websocket.close(code=4429, reason="并发会话数已达上限")

@@ -1,4 +1,4 @@
-"""用户与 RBAC 模型：User、Role、Permission、UserRole、RolePermission、RoleResource。"""
+"""用户与 RBAC 模型：User、Role、Permission、UserRole、RolePermission、RoleResource、RoleCredentialBinding。"""
 from datetime import datetime
 
 from sqlalchemy import (
@@ -51,6 +51,9 @@ class Role(Base):
     resources: Mapped[list["RoleResource"]] = relationship(
         back_populates="role", cascade="all, delete-orphan", lazy="selectin"
     )
+    credential_bindings: Mapped[list["RoleCredentialBinding"]] = relationship(
+        back_populates="role", cascade="all, delete-orphan", lazy="selectin"
+    )
 
 
 class Permission(Base):
@@ -97,3 +100,24 @@ class RoleResource(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
 
     role: Mapped["Role"] = relationship(back_populates="resources")
+
+
+class RoleCredentialBinding(Base):
+    """角色与服务器 SSH 账号绑定：限定角色在指定服务器可用的 ServerCredential。
+
+    语义：角色允许使用的账号 = {该服务器主账号 ssh_username} ∪ {显式绑定的 credential 用户名}。
+    主账号不在本表（主账号恒可用，WebShell 用 credential_id=0 表示）。
+    """
+
+    __tablename__ = "role_credential_bindings"
+    __table_args__ = (UniqueConstraint("role_id", "server_id", "credential_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="CASCADE"), index=True)
+    server_id: Mapped[int] = mapped_column(ForeignKey("servers.id", ondelete="CASCADE"), index=True)
+    credential_id: Mapped[int] = mapped_column(
+        ForeignKey("server_credentials.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc8_now)
+
+    role: Mapped["Role"] = relationship(back_populates="credential_bindings")

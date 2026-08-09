@@ -1,7 +1,7 @@
 """SQLAlchemy 引擎与会话工厂：按 DATABASE_URL 切换 SQLite / MySQL。"""
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
@@ -23,6 +23,17 @@ def _make_engine():
 
 
 engine = _make_engine()
+
+# SQLite 默认不启用外键约束，ON DELETE CASCADE 等不会生效；
+# 与 MySQL（默认强制外键）保持行为一致：连接时开启 foreign_keys。
+if settings.DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_fk(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 
