@@ -24,6 +24,10 @@ export const roleApi = {
     http.put(`/roles/${id}/permissions`, { permission_ids }),
   bindResources: (id: number, resource_type: string, resource_ids: number[]) =>
     http.put(`/roles/${id}/resources`, { resource_type, resource_ids }),
+  bindCredentials: (
+    id: number,
+    bindings: { server_id: number; credential_ids: number[] }[],
+  ) => http.put(`/roles/${id}/credentials`, { bindings }),
   permissions: () => http.get('/roles/permissions'),
 }
 
