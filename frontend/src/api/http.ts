@@ -29,6 +29,10 @@ http.interceptors.response.use(
     return data
   },
   (error) => {
+    // 主动中断（如关闭标签时 abort 进行中的上传）静默取消，不弹错误提示
+    if ((error as { code?: string })?.code === 'ERR_CANCELED') {
+      return Promise.reject(error)
+    }
     const status = error.response?.status
     if (status === 401) {
       localStorage.removeItem('token')

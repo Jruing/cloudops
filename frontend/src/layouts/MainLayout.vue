@@ -28,8 +28,9 @@
           </template>
         </el-dropdown>
       </el-header>
+      <TabsBar />
       <el-main class="main">
-        <router-view />
+        <router-view :key="route.fullPath" />
       </el-main>
     </el-container>
   </el-container>
@@ -51,19 +52,36 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { useTabsStore } from '@/stores/tabs'
 import { authApi } from '@/api'
+import TabsBar from '@/components/TabsBar.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+const tabsStore = useTabsStore()
 const has = (code: string) => auth.hasPermission(code)
 
 const pwdDialog = ref(false)
 const pwdForm = ref({ old_password: '', new_password: '' })
+
+// 刷新后从当前路由重建标签（历史标签不持久化 —— WebShell 会话刷新即断）
+onMounted(() => {
+  tabsStore.reset(route)
+})
+
+// 访问 WebShell/文件管理页面自动生成标签；普通管理页不生成
+watch(
+  () => route.fullPath,
+  () => {
+    tabsStore.addTabFromRoute(route)
+  },
+)
 
 function onCommand(cmd: string) {
   if (cmd === 'logout') {

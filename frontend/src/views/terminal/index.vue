@@ -26,8 +26,10 @@ import { Terminal } from 'xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import 'xterm/css/xterm.css'
 import { serverApi } from '@/api'
+import { useTabsStore } from '@/stores/tabs'
 
 const route = useRoute()
+const tabsStore = useTabsStore()
 const serverId = Number(route.params.serverId)
 const credentialId = Number(route.query.credential_id) || 0
 const server = ref<any>(null)
@@ -41,6 +43,8 @@ let ws: WebSocket | null = null
 onMounted(async () => {
   try {
     server.value = await serverApi.get(serverId)
+    // 拉到服务器名后更新标签标题
+    tabsStore.updateTitle(route.fullPath, `WebShell - ${server.value.name}`)
   } catch {
     // 无权限或不存在
   }

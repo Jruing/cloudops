@@ -599,11 +599,11 @@ function pickAccount(row: any, action: 'terminal' | 'file', target: (id: number)
 }
 
 function openTerminal(row: any) {
-  pickAccount(row, 'terminal', (credId) => `/terminal/${row.id}?credential_id=${credId}`)
+  pickAccount(row, 'terminal', (credId) => `/terminal/${row.id}?credential_id=${credId}&_t=${Date.now()}`)
 }
 
 function openFile(row: any) {
-  pickAccount(row, 'file', (credId) => `/sftp/${row.id}?credential_id=${credId}`)
+  pickAccount(row, 'file', (credId) => `/sftp/${row.id}?credential_id=${credId}&_t=${Date.now()}`)
 }
 
 function confirmTerminal() {
@@ -611,9 +611,9 @@ function confirmTerminal() {
   const serverId = terminalServer.value.id
   termSelectVisible.value = false
   if (pendingAction.value === 'file') {
-    router.push(`/sftp/${serverId}?credential_id=${credId}`)
+    router.push(`/sftp/${serverId}?credential_id=${credId}&_t=${Date.now()}`)
   } else {
-    router.push(`/terminal/${serverId}?credential_id=${credId}`)
+    router.push(`/terminal/${serverId}?credential_id=${credId}&_t=${Date.now()}`)
   }
 }
 

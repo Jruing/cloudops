@@ -10,14 +10,20 @@
             <el-select
               v-model="credentialId"
               size="small"
-              style="width: 180px; margin-right: 8px"
+              style="width: 200px; margin-right: 8px"
               placeholder="选择账号"
               @change="onCredentialChange"
             >
-              <el-option label="主账号" :value="0" />
-              <el-option v-for="c in creds" :key="c.id" :value="c.id">
-                {{ c.username }}（{{ c.credential_type === 'private_key' ? '私钥' : '密码' }}）
-              </el-option>
+              <el-option
+                :label="`${server?.ssh_username || '主账号'}（主账号）`"
+                :value="0"
+              />
+              <el-option
+                v-for="c in creds"
+                :key="c.id"
+                :value="c.id"
+                :label="`${c.username}（${c.credential_type === 'private_key' ? '私钥' : '密码'}）`"
+              />
             </el-select>
             <el-button size="small" @click="$router.back()">返回</el-button>
           </div>
@@ -106,12 +112,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { serverApi, sftpApi } from '@/api'
+import { useTabsStore } from '@/stores/tabs'
 
 const route = useRoute()
+const tabsStore = useTabsStore()
 const serverId = Number(route.params.serverId)
 const credentialId = ref(Number(route.query.credential_id) || 0)
 
@@ -126,10 +134,16 @@ const pageError = ref('')
 const uploading = ref(false)
 const uploadPercent = ref(0)
 const uploadName = ref('')
+// 上传中断控制器集合：关闭标签（组件卸载）时全部 abort，释放后端连接
+const uploadControllers = new Set<AbortController>()
+// 最近一次下载生成的 objectURL：组件卸载时 revoke，避免泄漏
+const downloadUrl = ref('')
 
 onMounted(async () => {
   try {
     server.value = await serverApi.get(serverId)
+    // 拉到服务器名后更新标签标题
+    tabsStore.updateTitle(route.fullPath, `文件管理 - ${server.value.name}`)
     try {
       creds.value = await serverApi.credentials(serverId)
     } catch {
@@ -215,24 +229,40 @@ function onCredentialChange() {
 // ── 上传 ─────────────────────────────────────────────────────────────
 async function handleUpload(option: any) {
   const file: File = option.file as File
+  const ctrl = new AbortController()
+  uploadControllers.add(ctrl)
   uploading.value = true
   uploadPercent.value = 0
   uploadName.value = file.name
   try {
     await sftpApi.upload(serverId, credentialId.value, currentPath.value, file, (p) => {
       uploadPercent.value = p
-    })
+    }, ctrl.signal)
     uploadPercent.value = 100
     ElMessage.success(`上传成功：${file.name}`)
     option.onSuccess?.({})
     load()
   } catch (err) {
-    option.onError?.(err)
+    // 组件卸载导致的主动中断不提示
+    if ((err as { code?: string })?.code !== 'ERR_CANCELED') {
+      option.onError?.(err)
+    }
   } finally {
+    uploadControllers.delete(ctrl)
     uploading.value = false
     uploadName.value = ''
   }
 }
+
+// 关闭标签（组件卸载）：中断进行中的上传 + revoke 下载 objectURL
+onBeforeUnmount(() => {
+  uploadControllers.forEach((c) => c.abort())
+  uploadControllers.clear()
+  if (downloadUrl.value) {
+    URL.revokeObjectURL(downloadUrl.value)
+    downloadUrl.value = ''
+  }
+})
 
 // ── 下载 ─────────────────────────────────────────────────────────────
 async function downloadFile(row: any) {
@@ -240,6 +270,7 @@ async function downloadFile(row: any) {
   try {
     const blob: Blob = (await sftpApi.download(serverId, credentialId.value, path)) as Blob
     const url = URL.createObjectURL(blob)
+    downloadUrl.value = url
     const a = document.createElement('a')
     a.href = url
     a.download = row.name

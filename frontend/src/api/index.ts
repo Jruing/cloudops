@@ -80,12 +80,14 @@ export const sftpApi = {
     path: string,
     file: File,
     onProgress?: (percent: number) => void,
+    signal?: AbortSignal,
   ) => {
     const form = new FormData()
     form.append('file', file)
     return http.post('/sftp/upload', form, {
       params: { server_id: serverId, credential_id: credentialId, path },
       timeout: 0, // 大文件上传不受默认 30s 限制（由后端 SFTP_OP_TIMEOUT 兜底）
+      signal,
       onUploadProgress: (e) => {
         if (e.total && onProgress) {
           onProgress(Math.round((e.loaded / e.total) * 100))
