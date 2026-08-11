@@ -30,7 +30,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from app.api import auth, clouds, roles, servers, services, stats, users, webshell  # noqa: E402
+from app.api import auth, clouds, roles, servers, services, sftp, stats, users, webshell  # noqa: E402
 
 app.include_router(auth.router)
 app.include_router(users.router)
@@ -40,6 +40,7 @@ app.include_router(services.router)
 app.include_router(clouds.router)
 app.include_router(stats.router)
 app.include_router(webshell.router)
+app.include_router(sftp.router)
 
 
 @app.get("/api/health")

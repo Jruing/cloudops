@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     # 云同步超时（秒）
     CLOUD_SYNC_TIMEOUT: float = 60.0
 
+    # SFTP 文件管理
+    SFTP_MAX_UPLOAD_SIZE: int = 500 * 1024 * 1024  # 上传上限（默认 500MB，可配置）
+    SFTP_OP_TIMEOUT: float = 300.0  # 单个远端操作超时（秒），大文件场景可放宽
+    SFTP_CHUNK_SIZE: int = 1024 * 1024  # 流式分块大小（1MB）
+
 
 @lru_cache
 def get_settings() -> Settings:

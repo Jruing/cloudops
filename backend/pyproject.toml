@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-settings>=2.15.0",
     "pymysql>=1.2.0",
     "python-jose[cryptography]>=3.5.0",
+    "python-multipart>=0.0.32",
     "sqlalchemy>=2.0",
     "tencentcloud-sdk-python>=3.1.152",
     "uvicorn[standard]>=0.52.1",
@@ -30,6 +31,8 @@ packages = []
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
 
 [dependency-groups]
 dev = [
