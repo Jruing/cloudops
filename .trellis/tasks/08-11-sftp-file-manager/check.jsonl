@@ -1,0 +1,7 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `C:/Users/YaoJiaRui/AppData/Roaming/uv/python/cpython-3.12.13-windows-x86_64-none/python.exe .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/index.md", "reason": "质量检查清单：pytest/信封/权限/迁移/无print"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "后端禁止模式核对"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "错误语义与信封一致性核对"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "前端质量检查：build/API封装/权限指令/路由"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "前端禁止模式核对"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层一致性核对"}
