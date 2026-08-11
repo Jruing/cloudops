@@ -29,7 +29,7 @@ frontend/
     │   └── auth.ts             # Pinia: token/user/permissions + login/fetchMe/logout + hasPermission getter
     ├── api/
     │   ├── http.ts             # axios instance: baseURL /api, token inject, 401 redirect, envelope unwrap
-    │   └── index.ts            # authApi/userApi/roleApi/serverApi/serviceApi/cloudApi/auditApi
+    │   └── index.ts            # authApi/userApi/roleApi/serverApi/serviceApi/cloudApi/auditApi/sftpApi
     ├── directives/
     │   └── permission.ts       # v-permission directive (removes element if no permission)
     ├── views/
@@ -39,8 +39,9 @@ frontend/
     │   ├── cloud/index.vue     # cloud account CRUD + sync trigger
     │   ├── user/index.vue      # user CRUD + role assignment
     │   ├── role/index.vue      # role CRUD + permission checkbox groups + resource binding
-    │   ├── audit/index.vue     # sessions table + command log dialog + terminal replay
-    │   └── terminal/index.vue  # xterm.js + WebSocket WebShell
+    │   ├── audit/index.vue     # el-tabs：会话审计 + 文件传输日志
+    │   ├── terminal/index.vue  # xterm.js + WebSocket WebShell
+    │   └── sftp/index.vue      # SFTP 文件管理（列表/上传进度/下载/面包屑）
     ├── utils/                  # shared helpers (empty; add here)
     └── types/
         └── axios.d.ts          # module augmentation: axios methods return unwrapped Promise<T>

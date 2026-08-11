@@ -46,6 +46,7 @@ Use this checklist whenever a change touches **more than one layer**: new API en
    - [ ] New API path under `/api/` works in dev via vite proxy (ws: true for websocket)
    - [ ] Production nginx: REST via `location /api/`, WS via dedicated `location /api/webshell/` with upgrade headers
    - [ ] New env vars added to `core/config.py` + `docker-compose.yml` + `.env.example` (three places!)
+   - [ ] **Upload/file-transfer endpoints**: nginx `client_max_body_size` must be raised above the max payload (default is **1MB** — uploads silently fail with 413 otherwise); long transfers need `proxy_read_timeout` / `proxy_send_timeout` (default 60s) raised (see `frontend/nginx.conf` `/api/` block)
 
 ## Cross-Layer Common Mistake
 
@@ -54,3 +55,5 @@ Use this checklist whenever a change touches **more than one layer**: new API en
 **Cause**: backend returned a non-envelope body (e.g. returned ORM object or raised without HTTPException), or frontend accessed `.data.data` twice because the interceptor already unwrapped.
 
 **Check**: read the network tab response shape first; the interceptor unwraps exactly one level (`{code,message,data}` → `data`).
+
+**Gotcha — nginx 错误页不是 JSON**：nginx 自身返回的错误（413 超 body 限制、504 网关超时等）是 HTML，`response.data.detail` 为空、axios 拦截器只能显示 `Request failed with status code 413`。处理：拦截器对 413 无 detail 场景给中文兜底提示；`responseType:'blob'` 的下载错误要 `JSON.parse` 失败时兜底提示（blob 里的错误体可能是 nginx HTML）。上传大小限制要在后端（HTTPException 413 中文 detail）与 nginx（`client_max_body_size`）两层都设，前端优先展示后端的中文 detail。

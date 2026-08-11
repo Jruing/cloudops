@@ -22,7 +22,8 @@ backend/
 │   │   ├── user.py             # User, Role, Permission, UserRole, RolePermission, RoleResource
 │   │   ├── asset.py            # Server, BusinessService, ServerServiceLink
 │   │   ├── cloud.py            # CloudAccount
-│   │   └── webshell.py         # WebShellSession, CommandLog, SessionRecording
+│   │   ├── webshell.py         # WebShellSession, CommandLog, SessionRecording
+│   │   └── sftp.py             # FileTransferLog（SFTP 上传/下载审计）
 │   ├── schemas/                # Pydantic v2 request/response models (no ORM imports in API layer beyond typing)
 │   │   ├── base.py             # ApiResponse[T] envelope + ok() helper + Page[T]
 │   │   ├── auth.py             # LoginRequest, TokenResponse, ChangePasswordRequest, MeOut
@@ -35,9 +36,11 @@ backend/
 │   │   ├── servers.py          # /api/servers CRUD + credential binding
 │   │   ├── services.py         # /api/services CRUD + bind servers
 │   │   ├── clouds.py           # /api/clouds CRUD + POST /{id}/sync
-│   │   └── webshell.py         # WebSocket /api/webshell/connect + audit REST (sessions/commands/recording)
+│   │   ├── webshell.py         # WebSocket /api/webshell/connect + audit REST (sessions/commands/recording)
+│   │   └── sftp.py             # /api/sftp list/upload/download/logs（SFTP 文件管理）
 │   ├── services/               # Business logic layer
 │   │   ├── ssh_proxy.py        # asyncssh connection, CommandAuditor, RecordingWriter, session slots
+│   │   ├── sftp_service.py     # SFTP list/upload/download、路径规范化、FileTransferLog 审计
 │   │   └── sync/               # Cloud sync providers
 │   │       ├── base.py         # CloudSyncProvider ABC + get_provider() factory
 │   │       ├── aliyun.py       # AliyunProvider (alibabacloud SDK)

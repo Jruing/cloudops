@@ -77,7 +77,35 @@ packages = []
 
 **Fix**: treat `FERNET_KEY` as permanent for the DB lifetime; generate once, store in `.env`, never rotate casually. `settings.FERNET_KEY=""` auto-generates a new key per process — acceptable for dev only, catastrophic for prod data.
 
-## Testing Conventions
+### 5. asyncssh 连接泄漏（SFTP/SSH 子操作失败路径）
+
+**Symptom**: `conn.start_sftp_client()` 或 SFTP 操作抛异常后，SSH 连接未关闭（占用连接与并发名额直至 GC）。
+
+**Cause**: 只在成功路径 finally 里 `conn.close()`，except 分支漏掉；`acquire_slot()` 名额与连接生命周期分离后，任一环节失败都可能导致另一半泄漏。
+
+**Fix**: 连接获取函数内部分层释放 —— 已获取的名额在连接建立失败时自释放；调用方用 `acquired` 标志避免双重释放；所有分支（成功/异常/超时）finally 同时 `sftp.close(); conn.close(); release_slot()`。
+
+```python
+async def _acquire(server, credential_id, db):
+    if not await acquire_slot():
+        raise HTTPException(429, "并发会话数已达上限")
+    acquired = True
+    try:
+        conn = await connect_server(server, credential_id or None, db)
+        try:
+            sftp = await conn.start_sftp_client()
+        except Exception:
+            conn.close()          # 关键：子操作失败也要关连接
+            raise
+    except Exception:
+        if acquired:
+            await release_slot()  # 名额自释放，调用方不再二次释放
+            acquired = False
+        raise
+    return conn, sftp, acquired
+```
+
+**Prevention**: 凡 `connect_server` + 并发名额组合，审查每个异常路径的释放；测试覆盖「连接成功但 start_sftp_client 失败」场景。
 
 - Tests live in `backend/tests/`, fixtures in `conftest.py` (session-scoped `setup_db` seeds the DB once; `client`, `admin_token`, `auth_headers`, `ops_user` fixtures).
 - Run via `uv run pytest` — `pythonpath = ["."]` is configured in pyproject.toml.
