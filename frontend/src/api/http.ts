@@ -35,8 +35,15 @@ http.interceptors.response.use(
       localStorage.removeItem('user')
       router.push('/login')
       ElMessage.error('登录已失效，请重新登录')
+    } else if (error.response?.data instanceof Blob) {
+      // 二进制响应（文件下载）错误：blob 内为 JSON detail，由调用方读取提示
+      return Promise.reject(error)
     } else {
-      const msg = error.response?.data?.detail || error.message || '网络错误'
+      // nginx 超限返回 HTML 错误页（无 JSON detail），给出明确中文提示
+      const msg =
+        error.response?.data?.detail ||
+        (status === 413 ? '文件大小超过上传限制' : error.message) ||
+        '网络错误'
       ElMessage.error(typeof msg === 'string' ? msg : JSON.stringify(msg))
     }
     return Promise.reject(error)

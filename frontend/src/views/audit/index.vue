@@ -1,56 +1,101 @@
 <template>
   <div>
     <el-card>
-      <el-form inline class="filter-bar">
-        <el-form-item label="IP">
-          <el-input v-model="filters.ip" placeholder="按 IP 过滤" clearable style="width: 160px" @keyup.enter="load" />
-        </el-form-item>
-        <el-form-item label="用户名">
-          <el-input v-model="filters.username" placeholder="按用户名过滤" clearable style="width: 160px" @keyup.enter="load" />
-        </el-form-item>
-        <el-form-item label="开始时间">
-          <el-date-picker
-            v-model="timeRange" type="datetimerange"
-            range-separator="至" start-placeholder="开始" end-placeholder="结束"
-            value-format="YYYY-MM-DD HH:mm:ss" style="width: 360px"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="load">查询</el-button>
-          <el-button @click="resetFilters">重置</el-button>
-        </el-form-item>
-      </el-form>
-      <el-table :data="sessions" v-loading="loading" border stripe>
-        <el-table-column prop="id" label="会话ID" width="90" />
-        <el-table-column prop="username" label="平台用户" width="110" />
-        <el-table-column prop="ssh_username" label="登录用户" width="110" />
-        <el-table-column prop="server_name" label="服务器" min-width="140" />
-        <el-table-column prop="server_ip" label="IP" width="140" />
-        <el-table-column prop="started_at" label="开始时间" width="190" />
-        <el-table-column prop="ended_at" label="结束时间" width="190" />
-        <el-table-column prop="status" label="状态" width="90">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.status === 'active' ? 'success' : 'info'">{{ row.status }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
-          <template #default="{ row }">
-            <div class="op-cell">
-              <el-button size="small" @click="showCommands(row)">命令</el-button>
-              <el-button size="small" type="primary" @click="showRecording(row)">回放</el-button>
-              <el-button size="small" type="danger" v-permission="'audit:delete'" @click="removeSession(row)">删除</el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
-      <div class="pager">
-        <el-pagination
-          background layout="total, prev, pager, next, sizes"
-          :total="total" :page-size="pageSize" :current-page="page"
-          :page-sizes="[10, 20, 50, 100]"
-          @current-change="onPageChange" @size-change="onSizeChange"
-        />
-      </div>
+      <el-tabs v-model="activeTab">
+        <!-- 会话审计 -->
+        <el-tab-pane label="会话审计" name="sessions">
+          <el-form inline class="filter-bar">
+            <el-form-item label="IP">
+              <el-input v-model="filters.ip" placeholder="按 IP 过滤" clearable style="width: 160px" @keyup.enter="load" />
+            </el-form-item>
+            <el-form-item label="用户名">
+              <el-input v-model="filters.username" placeholder="按用户名过滤" clearable style="width: 160px" @keyup.enter="load" />
+            </el-form-item>
+            <el-form-item label="开始时间">
+              <el-date-picker
+                v-model="timeRange" type="datetimerange"
+                range-separator="至" start-placeholder="开始" end-placeholder="结束"
+                value-format="YYYY-MM-DD HH:mm:ss" style="width: 360px"
+              />
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="load">查询</el-button>
+              <el-button @click="resetFilters">重置</el-button>
+            </el-form-item>
+          </el-form>
+          <el-table :data="sessions" v-loading="loading" border stripe>
+            <el-table-column prop="id" label="会话ID" width="90" />
+            <el-table-column prop="username" label="平台用户" width="110" />
+            <el-table-column prop="ssh_username" label="登录用户" width="110" />
+            <el-table-column prop="server_name" label="服务器" min-width="140" />
+            <el-table-column prop="server_ip" label="IP" width="140" />
+            <el-table-column prop="started_at" label="开始时间" width="190" />
+            <el-table-column prop="ended_at" label="结束时间" width="190" />
+            <el-table-column prop="status" label="状态" width="90">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.status === 'active' ? 'success' : 'info'">{{ row.status }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="260" fixed="right">
+              <template #default="{ row }">
+                <div class="op-cell">
+                  <el-button size="small" @click="showCommands(row)">命令</el-button>
+                  <el-button size="small" type="primary" @click="showRecording(row)">回放</el-button>
+                  <el-button size="small" type="danger" v-permission="'audit:delete'" @click="removeSession(row)">删除</el-button>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div class="pager">
+            <el-pagination
+              background layout="total, prev, pager, next, sizes"
+              :total="total" :page-size="pageSize" :current-page="page"
+              :page-sizes="[10, 20, 50, 100]"
+              @current-change="onPageChange" @size-change="onSizeChange"
+            />
+          </div>
+        </el-tab-pane>
+
+        <!-- 文件传输 -->
+        <el-tab-pane label="文件传输" name="transfers">
+          <el-table :data="transfers" v-loading="transferLoading" border stripe>
+            <el-table-column prop="id" label="ID" width="80" />
+            <el-table-column prop="username" label="平台用户" width="110" />
+            <el-table-column prop="ssh_username" label="SSH用户" width="110" />
+            <el-table-column prop="server_name" label="服务器" min-width="140" />
+            <el-table-column prop="server_ip" label="IP" width="140" />
+            <el-table-column label="方向" width="90">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.direction === 'upload' ? 'primary' : 'success'">
+                  {{ row.direction === 'upload' ? '上传' : '下载' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="filename" label="文件名" min-width="160" />
+            <el-table-column prop="path" label="远端路径" min-width="220" show-overflow-tooltip />
+            <el-table-column label="大小" width="110">
+              <template #default="{ row }">{{ formatSize(row.size) }}</template>
+            </el-table-column>
+            <el-table-column label="结果" width="90">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.status === 'success' ? 'success' : 'danger'">
+                  {{ row.status === 'success' ? '成功' : '失败' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="error" label="错误信息" min-width="150" show-overflow-tooltip />
+            <el-table-column prop="created_at" label="时间" width="180" />
+          </el-table>
+          <div class="pager">
+            <el-pagination
+              background layout="total, prev, pager, next, sizes"
+              :total="transferTotal" :page-size="transferPageSize" :current-page="transferPage"
+              :page-sizes="[10, 20, 50, 100]"
+              @current-change="onTransferPageChange" @size-change="onTransferSizeChange"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </el-card>
 
     <el-dialog v-model="cmdVisible" :title="`命令日志 - 会话 #${cmdSession?.id}`" width="680px">
@@ -98,10 +143,12 @@
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { VideoPlay, VideoPause, CircleClose } from '@element-plus/icons-vue'
-import { auditApi } from '@/api'
+import { auditApi, sftpApi } from '@/api'
 import { Terminal } from 'xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import 'xterm/css/xterm.css'
+
+const activeTab = ref('sessions')
 
 const sessions = ref<any[]>([])
 const commands = ref<any[]>([])
@@ -116,10 +163,18 @@ const replayBox = ref<HTMLElement | null>(null)
 const filters = ref<Record<string, string>>({ ip: '', username: '' })
 const timeRange = ref<[string, string] | null>(null)
 
-// 分页
+// 分页（会话）
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
+
+// 文件传输
+const transfers = ref<any[]>([])
+const transferLoading = ref(false)
+const transferTotal = ref(0)
+const transferPage = ref(1)
+const transferPageSize = ref(20)
+
 // 回放状态
 const replayState = ref<'idle' | 'playing' | 'paused'>('idle')
 const replaySpeed = ref(1)
@@ -171,11 +226,47 @@ function onSizeChange(size: number) {
   load()
 }
 
+async function loadTransfers() {
+  transferLoading.value = true
+  try {
+    const data = await sftpApi.logs({ page: transferPage.value, page_size: transferPageSize.value })
+    transfers.value = data.items || []
+    transferTotal.value = data.total || 0
+  } finally {
+    transferLoading.value = false
+  }
+}
+
+function onTransferPageChange(p: number) {
+  transferPage.value = p
+  loadTransfers()
+}
+
+function onTransferSizeChange(size: number) {
+  transferPageSize.value = size
+  transferPage.value = 1
+  loadTransfers()
+}
+
+function formatSize(bytes: number): string {
+  if (!bytes && bytes !== 0) return '-'
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let v = bytes
+  let i = -1
+  do {
+    v /= 1024
+    i++
+  } while (v >= 1024 && i < units.length - 1)
+  return `${v.toFixed(1)} ${units[i]}`
+}
+
 async function showCommands(row: any) {
   cmdSession.value = row
   commands.value = await auditApi.commands(row.id)
   cmdVisible.value = true
 }
+
 async function removeSession(row: any) {
   await ElMessageBox.confirm(
     `确定删除会话 #${row.id} 的审计记录（含命令日志与录屏）？删除后不可恢复。`,
@@ -290,7 +381,10 @@ onBeforeUnmount(() => {
   if (replayTimer) clearTimeout(replayTimer)
 })
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadTransfers()
+})
 </script>
 
 <style scoped>

@@ -63,6 +63,12 @@ const router = createRouter({
           component: () => import('@/views/terminal/index.vue'),
           meta: { title: 'WebShell' },
         },
+        {
+          path: 'sftp/:serverId',
+          name: 'sftp',
+          component: () => import('@/views/sftp/index.vue'),
+          meta: { title: '文件管理' },
+        },
       ],
     },
   ],

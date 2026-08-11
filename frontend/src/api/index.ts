@@ -71,3 +71,33 @@ export const auditApi = {
   recording: (sessionId: number) => http.get(`/webshell/sessions/${sessionId}/recording`),
   remove: (sessionId: number) => http.delete(`/webshell/sessions/${sessionId}`),
 }
+
+export const sftpApi = {
+  list: (params: Record<string, unknown>) => http.get('/sftp/list', { params }),
+  upload: (
+    serverId: number,
+    credentialId: number,
+    path: string,
+    file: File,
+    onProgress?: (percent: number) => void,
+  ) => {
+    const form = new FormData()
+    form.append('file', file)
+    return http.post('/sftp/upload', form, {
+      params: { server_id: serverId, credential_id: credentialId, path },
+      timeout: 0, // 大文件上传不受默认 30s 限制（由后端 SFTP_OP_TIMEOUT 兜底）
+      onUploadProgress: (e) => {
+        if (e.total && onProgress) {
+          onProgress(Math.round((e.loaded / e.total) * 100))
+        }
+      },
+    })
+  },
+  download: (serverId: number, credentialId: number, path: string) =>
+    http.get('/sftp/download', {
+      params: { server_id: serverId, credential_id: credentialId, path },
+      responseType: 'blob',
+      timeout: 0,
+    }),
+  logs: (params?: Record<string, unknown>) => http.get('/sftp/logs', { params }),
+}

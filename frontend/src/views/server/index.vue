@@ -70,10 +70,11 @@
             <el-tag v-for="sv in row.services" :key="sv.id" size="small" style="margin-right: 4px">{{ sv.name }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="操作" width="400" fixed="right">
           <template #default="{ row }">
             <div class="op-cell">
               <el-button size="small" type="primary" v-permission="'webshell:connect'" @click="openTerminal(row)">WebShell</el-button>
+              <el-button size="small" v-permission="'webshell:connect'" @click="openFile(row)">文件</el-button>
               <el-button size="small" v-permission="'server:update'" @click="openCredDialog(row)">账号</el-button>
               <el-button size="small" v-permission="'server:update'" @click="openDialog(row)">编辑</el-button>
               <el-button size="small" type="danger" v-permission="'server:delete'" @click="remove(row)">删除</el-button>
@@ -245,7 +246,7 @@
     </el-dialog>
 
     <!-- WebShell 账号选择 -->
-    <el-dialog v-model="termSelectVisible" title="选择登录账号" width="420px">
+    <el-dialog v-model="termSelectVisible" :title="pendingAction === 'file' ? '选择文件管理账号' : '选择登录账号'" width="420px">
       <el-radio-group v-model="terminalCredId" class="cred-select">
         <el-radio v-for="c in terminalCreds" :key="c.id" :value="c.id">
           <span class="cred-name">{{ c.username }}</span>
@@ -257,7 +258,7 @@
       </el-radio-group>
       <template #footer>
         <el-button @click="termSelectVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmTerminal">连接</el-button>
+        <el-button type="primary" @click="confirmTerminal">{{ pendingAction === 'file' ? '进入' : '连接' }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -321,6 +322,7 @@ const termSelectVisible = ref(false)
 const terminalServer = ref<any>(null)
 const terminalCreds = ref<any[]>([])
 const terminalCredId = ref<number | null>(null)
+const pendingAction = ref<'terminal' | 'file'>('terminal')
 
 // 查询条件 + 分页
 const filters = ref<Record<string, string>>({ ip: '', cloud_provider: '', source: '', status: '' })
@@ -572,31 +574,47 @@ async function remove(row: any) {
   load()
 }
 
-async function openTerminal(row: any) {
+function pickAccount(row: any, action: 'terminal' | 'file', target: (id: number) => string) {
   // 获取该服务器的账号列表
-  let creds: any[] = []
-  try {
-    creds = await serverApi.credentials(row.id)
-  } catch {
-    creds = []
-  }
-  if (creds.length <= 1) {
-    // 无账号或单账号：直接连接（后端缺省用主账号/唯一账号）
-    const credId = creds.length === 1 ? creds[0].id : 0
-    router.push(`/terminal/${row.id}?credential_id=${credId}`)
-    return
-  }
-  // 多账号：弹选择器
-  terminalServer.value = row
-  terminalCreds.value = creds
-  terminalCredId.value = creds.find((c) => c.is_default)?.id ?? creds[0].id
-  termSelectVisible.value = true
+  serverApi
+    .credentials(row.id)
+    .then((creds: any[]) => {
+      pendingAction.value = action
+      if (creds.length <= 1) {
+        // 无账号或单账号：直接进入（后端缺省用主账号/唯一账号）
+        const credId = creds.length === 1 ? creds[0].id : 0
+        router.push(target(credId))
+        return
+      }
+      // 多账号：弹选择器
+      terminalServer.value = row
+      terminalCreds.value = creds
+      terminalCredId.value = creds.find((c) => c.is_default)?.id ?? creds[0].id
+      termSelectVisible.value = true
+    })
+    .catch(() => {
+      pendingAction.value = action
+      router.push(target(0))
+    })
+}
+
+function openTerminal(row: any) {
+  pickAccount(row, 'terminal', (credId) => `/terminal/${row.id}?credential_id=${credId}`)
+}
+
+function openFile(row: any) {
+  pickAccount(row, 'file', (credId) => `/sftp/${row.id}?credential_id=${credId}`)
 }
 
 function confirmTerminal() {
   const credId = terminalCredId.value || 0
+  const serverId = terminalServer.value.id
   termSelectVisible.value = false
-  router.push(`/terminal/${terminalServer.value.id}?credential_id=${credId}`)
+  if (pendingAction.value === 'file') {
+    router.push(`/sftp/${serverId}?credential_id=${credId}`)
+  } else {
+    router.push(`/terminal/${serverId}?credential_id=${credId}`)
+  }
 }
 
 onMounted(load)
