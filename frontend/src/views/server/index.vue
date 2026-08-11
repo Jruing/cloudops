@@ -269,6 +269,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { serverApi, serviceApi, cloudApi } from '@/api'
+import { nextTabId } from '@/utils/tab'
 const router = useRouter()
 const servers = ref<any[]>([])
 const services = ref<any[]>([])
@@ -599,11 +600,11 @@ function pickAccount(row: any, action: 'terminal' | 'file', target: (id: number)
 }
 
 function openTerminal(row: any) {
-  pickAccount(row, 'terminal', (credId) => `/terminal/${row.id}?credential_id=${credId}&_t=${Date.now()}`)
+  pickAccount(row, 'terminal', (credId) => `/terminal/${row.id}?credential_id=${credId}&_t=${nextTabId()}`)
 }
 
 function openFile(row: any) {
-  pickAccount(row, 'file', (credId) => `/sftp/${row.id}?credential_id=${credId}&_t=${Date.now()}`)
+  pickAccount(row, 'file', (credId) => `/sftp/${row.id}?credential_id=${credId}&_t=${nextTabId()}`)
 }
 
 function confirmTerminal() {
@@ -611,9 +612,9 @@ function confirmTerminal() {
   const serverId = terminalServer.value.id
   termSelectVisible.value = false
   if (pendingAction.value === 'file') {
-    router.push(`/sftp/${serverId}?credential_id=${credId}&_t=${Date.now()}`)
+    router.push(`/sftp/${serverId}?credential_id=${credId}&_t=${nextTabId()}`)
   } else {
-    router.push(`/terminal/${serverId}?credential_id=${credId}&_t=${Date.now()}`)
+    router.push(`/terminal/${serverId}?credential_id=${credId}&_t=${nextTabId()}`)
   }
 }
 
