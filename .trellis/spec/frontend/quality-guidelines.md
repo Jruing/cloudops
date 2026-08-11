@@ -57,6 +57,31 @@
 
 **Fix**: terminal page sends `JSON.stringify({ type: 'input', data })`; backend echoes text directly (already decoded). Use `term_type="xterm-256color"` server-side.
 
+### 5. axios 主动取消（abort）误弹错误 toast
+
+**Symptom**: 组件卸载/用户取消时 `AbortController.abort()` 后，全局拦截器弹出 `canceled` / `Request failed with status code 0` 错误提示。
+
+**Cause**: `ERR_CANCELED` 错误无 `response`，落入拦截器通用 else 分支被当作真实错误 toast。
+
+**Fix**: 拦截器错误分支对 `error.code === 'ERR_CANCELED'` 静默 reject（保留错误对象，视图侧 catch 自行处理）：
+
+```ts
+(error) => {
+  if (error.code === 'ERR_CANCELED') return Promise.reject(error)  // 主动中断：不提示
+  ...
+}
+```
+
+**Prevention**: 任何「卸载时 abort 长请求」（上传/下载/轮询）的页面，必须配拦截器静默分支，否则关页面即弹错。
+
+### 6. 同路由多开（多标签）—— `_t` 参数 + router-view key
+
+**Symptom**: `/terminal/5` 点两次只得到一个实例（Vue Router 同路由参数复用组件）。
+
+**Fix**: 跳转 URL 追加唯一参数 `&_t=${Date.now()}`（后端忽略未知 query），`<router-view :key="route.fullPath" />` 强制不同 fullPath 独立组件实例；关闭/切换用 fullPath（含 query）跳转，避免丢参数。参考：`frontend/src/stores/tabs.ts` + `TabsBar.vue`（08-11-multi-tab-navigation 任务）。
+
+**Gotcha**: `el-tabs` 点击 × 只触发 `tab-remove`、不改 v-model —— 关闭确认框取消时不会误切换/误关；确认后同 tick 内 store 关闭 + `router.push` 相邻 fullPath 即可。
+
 ## Build Gate
 
 `npm run build` = `vue-tsc -b && vite build` — both type-check and bundling must pass before commit. A chunk-size warning (>500 kB) is acceptable for MVP (xterm + element-plus); do not disable the warning silently.
