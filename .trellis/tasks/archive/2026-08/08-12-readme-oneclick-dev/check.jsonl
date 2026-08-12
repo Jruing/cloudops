@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "校验 README 与后端实际结构一致"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "校验 README 与前端实际结构一致"}
