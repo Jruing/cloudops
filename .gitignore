@@ -39,4 +39,3 @@ logs/
 # Trellis runtime (local-only session state)
 .trellis/.runtime/
 .trellis/.developer
-.trellis/workspace/
