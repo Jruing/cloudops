@@ -68,6 +68,8 @@ frontend/
 - Guard logic in `router.beforeEach`: public → allow; not logged in → `/login?redirect=...`; no cached user → `fetchMe()`; missing `meta.permission` → redirect `/servers`.
 - WebShell route: `/terminal/:serverId` (no menu permission — access is enforced by backend resource check).
 
-## Dev Proxy
+## Dev Server
 
-`vite.config.ts` proxies `/api` → `http://localhost:8000` with `ws: true` so WebSocket (WebShell) works in dev through the same origin.
+`vite.config.ts` runs the dev server on **port `8001`** with `host: true`（监听 0.0.0.0，局域网可访问；`npm run dev` 即生效，无需额外传参）。它代理 `/api` → `http://localhost:8000` with `ws: true` so WebSocket (WebShell) works in dev through the same origin。
+
+> 一键开发脚本见仓库根 `scripts/dev.sh` / `scripts/dev.ps1`（自动装 uv/Node.js/Python 3.12 并同时启动前后端）。

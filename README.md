@@ -16,30 +16,77 @@
 ```
 backend/     FastAPI 后端（app/ 下按 core/models/schemas/api/services/db 分层）
 frontend/    Vue3 前端（src/ 下按 views/stores/api/router/directives 分层）
+scripts/     源码一键安装与启动脚本（dev.sh / dev.ps1）
 docker-compose.yml  生产部署编排
 .env.example        环境变量模板
 ```
 
-## 本地开发
+## 源码一键安装与启动
+
+> 一键装好工具链（uv / Node.js / npm）与前后端依赖，并同时启动开发服务，适合快速上手。
+
+**前置条件**：
+
+- 操作系统：Linux / macOS / Windows
+- 网络：可访问 npm / uv 官方源（首次会自动下载安装工具链）
+- Linux 自动安装 Node.js 需要 `sudo` 权限（curl/wget 也需可用）
+
+**Linux / macOS**：
+
+```bash
+./scripts/dev.sh
+```
+
+> 若提示 `Permission denied`，先执行 `chmod +x scripts/dev.sh`（zip 下载 / 部分 Windows 检出会丢失可执行位）。
+
+**Windows（PowerShell）**：
+
+```powershell
+.\scripts\dev.ps1
+```
+
+脚本会自动：① 检查并安装工具链（缺失时自动安装 **uv** / **Node.js >= 22.12** / **npm**，并通过 `uv python install 3.12` 安装 **Python 3.12**）→ ② 安装后端依赖（`uv sync`，`.venv` 已存在则跳过）→ ③ 安装前端依赖（`npm install`，`node_modules` 已存在则跳过）→ ④ 同时启动前后端。
+
+工具链自动安装方式：
+
+| 工具 | Linux | macOS | Windows |
+|------|-------|-------|---------|
+| uv | 官方安装脚本（curl/wget） | 官方安装脚本 | 官方安装脚本（PowerShell） |
+| Python 3.12 | `uv python install 3.12` | `uv python install 3.12` | `uv python install 3.12` |
+| Node.js / npm | 官方源（apt/dnf） | Homebrew（node@22） | winget（OpenJS.NodeJS.LTS） |
+
+> 工具链装好后需重新打开终端（或重跑脚本）使其进入 PATH；脚本已做相应处理。
+
+启动后（前后端均监听 `0.0.0.0`，局域网/同网段可访问）：
+
+- 前端页面：http://localhost:8001（`/api` 代理到 :8000）
+- 后端 API：http://localhost:8000/docs（Swagger）
+- 默认账号：`admin / admin123`（首次登录建议改密）
+
+按 `Ctrl+C` 同时停止前后端；依赖已装好时重复运行会直接进入启动。
+
+## 本地开发（手动）
 
 ### 后端（uv 管理）
 
 ```bash
 cd backend
 uv sync                       # 安装依赖
-uv run uvicorn app.main:app --reload   # 启动，默认 SQLite
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload   # 启动，默认 SQLite，监听 0.0.0.0
 uv run pytest                 # 运行测试
 ```
 
 - 首次启动自动建表并生成种子数据：管理员 `admin / admin123`（首次登录建议改密）
 - 默认数据库 `backend/dev.db`（SQLite）
+- 也可用环境变量覆盖配置（参考 `backend/app/core/config.py`），如 `DATABASE_URL`、`SECRET_KEY`、`FERNET_KEY`
 
 ### 前端
 
 ```bash
 cd frontend
 npm install
-npm run dev                   # http://localhost:5173，/api 代理到 :8000
+npm run dev                   # http://localhost:8001，/api 代理到 :8000，监听 0.0.0.0
+npm run build                 # 类型检查 + 生产构建（产物 frontend/dist/）
 ```
 
 ## 生产部署（Docker Compose）
