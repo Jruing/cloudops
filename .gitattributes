@@ -7,3 +7,6 @@
 # picking either side (task state lives in task.json, not index.md). See
 # .trellis/spec/cli/backend/directory-structure.md for details.
 .trellis/workspace/*/journal-*.md merge=union
+
+# shell 脚本始终以 LF 存储/检出，避免 Windows CRLF 导致 bash 解析失败
+scripts/*.sh text eol=lf
